@@ -1,9 +1,11 @@
 import { request, type FullConfig } from '@playwright/test';
+import { resetMetaBoxesHeight } from './helpers';
 
 /**
  * Logs in as the wp-env administrator once and stores the session cookies for
  * all tests. Logging in over HTTP skips interstitials such as the periodic
- * admin email confirmation screen.
+ * admin email confirmation screen. Also clears an editor preference that an
+ * interrupted screenshots run may have left behind.
  */
 export default async function globalSetup( config: FullConfig ): Promise< void > {
 	const { baseURL, storageState } = config.projects[ 0 ].use;
@@ -27,4 +29,6 @@ export default async function globalSetup( config: FullConfig ): Promise< void >
 
 	await context.storageState( { path: storageState as string } );
 	await context.dispose();
+
+	resetMetaBoxesHeight();
 }

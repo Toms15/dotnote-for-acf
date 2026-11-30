@@ -2,11 +2,23 @@
 # Copies the distributable plugin into build/hotspot-field-for-acf: only files
 # tracked by git (in their working-tree state), minus everything listed in
 # .distignore. Untracked files never end up in the build.
+#
+# With --zip it also packs that folder into build/hotspot-field-for-acf.zip,
+# ready to upload on a site's Plugins > Add New screen.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-target="build/hotspot-field-for-acf"
+zip=false
+for arg in "$@"; do
+	case "$arg" in
+		--zip) zip=true ;;
+		*) echo "Unknown option: $arg" >&2; exit 2 ;;
+	esac
+done
+
+slug="hotspot-field-for-acf"
+target="build/$slug"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 
@@ -21,3 +33,10 @@ mkdir -p "$target"
 rsync -a --exclude-from=.distignore "$staging/" "$target/"
 
 echo "Built $target"
+
+# 3. Optionally zip it, with the plugin folder at the top of the archive.
+if [ "$zip" = true ]; then
+	rm -f "build/$slug.zip"
+	(cd build && zip -rqX "$slug.zip" "$slug")
+	echo "Packed build/$slug.zip"
+fi

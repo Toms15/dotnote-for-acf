@@ -103,6 +103,32 @@ export function wpEval< T >( php: string ): T {
 	return JSON.parse( match[ 1 ] ) as T;
 }
 
+/**
+ * The user ID of the wp-env administrator the specs log in as.
+ */
+export function adminId(): number {
+	return wpEval< number >( "$result = get_user_by( 'login', 'admin' )->ID;" );
+}
+
+/**
+ * Drops the meta box pane height that the screenshots spec saves for the
+ * administrator: left set, the block editor shows no content. The global
+ * setup calls this too, so a run interrupted before the cleanup cannot
+ * affect the next one.
+ */
+export function resetMetaBoxesHeight(): void {
+	wpEval( `
+		$user        = get_user_by( 'login', 'admin' )->ID;
+		$key         = $GLOBALS['wpdb']->get_blog_prefix() . 'persisted_preferences';
+		$preferences = get_user_meta( $user, $key, true );
+		if ( is_array( $preferences ) && isset( $preferences['core/edit-post']['metaBoxesMainOpenHeight'] ) ) {
+			unset( $preferences['core/edit-post']['metaBoxesMainOpenHeight'] );
+			update_user_meta( $user, $key, $preferences );
+		}
+		$result = true;
+	` );
+}
+
 export type Hotspot = { x: number; y: number; label: string; description: string };
 
 /**
