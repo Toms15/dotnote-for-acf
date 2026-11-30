@@ -53,6 +53,18 @@ The development site is at <http://localhost:8888> (user `admin`, password `pass
 
 The environment must be running for everything except `lint:php`.
 
+### Release files
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Copies the distributable plugin to `build/hotspot-field-for-acf`: git-tracked files minus `.distignore` |
+| `npm run zip` | The same, plus `build/hotspot-field-for-acf.zip`, ready to upload on a site's Plugins > Add New screen |
+| `npm run screenshots` | Regenerates the WordPress.org screenshots in `.wordpress-org/` with Playwright (needs the environment) |
+
+`.wordpress-org/` holds the files for the plugin's WordPress.org page (`screenshot-<n>.png`, one per caption in `readme.txt`'s Screenshots section); it is left out of the plugin. A plain `npm run test:e2e` takes the same screenshots into `test-results/wordpress-org/` and leaves the committed ones alone; commit the output of `npm run screenshots` after changing the editor or the frontend.
+
+Before the first release, the owner replaces the placeholders `AUTHOR_NAME_PLACEHOLDER` and `https://author-uri-placeholder.invalid/` (`hotspot-field-for-acf.php`) and `CONTRIBUTORS_PLACEHOLDER` (`readme.txt`).
+
 GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) only run PHPCS and skip the other jobs with a warning.
 
 ## Licence

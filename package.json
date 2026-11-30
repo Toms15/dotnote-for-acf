@@ -14,6 +14,7 @@
 		"env:destroy": "wp-env destroy",
 		"wp-env": "wp-env",
 		"build": "bash scripts/build.sh",
+		"zip": "bash scripts/build.sh --zip",
 		"lint:php": "composer lint",
 		"plugin-check": "node scripts/plugin-check.mjs",
 		"test:php": "npm run test:php:default && npm run test:php:without-acf && npm run test:php:old-acf",
@@ -21,6 +22,7 @@
 		"test:php:without-acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/hotspot-field-for-acf env HOTSPOT_FIELD_TESTS_WITHOUT_ACF=1 vendor/bin/phpunit --testsuite without-acf",
 		"test:php:old-acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/hotspot-field-for-acf env HOTSPOT_FIELD_TESTS_ACF_VERSION=6.5.3 vendor/bin/phpunit --testsuite old-acf",
 		"test:e2e": "playwright test",
+		"screenshots": "HOTSPOT_FIELD_SCREENSHOTS_DIR=.wordpress-org playwright test tests/e2e/screenshots.spec.ts",
 		"test": "npm run lint:php && npm run plugin-check && npm run test:php && npm run test:e2e"
 	},
 	"devDependencies": {
