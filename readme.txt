@@ -33,13 +33,14 @@ Highlights:
 * WordPress 6.8 or later
 * PHP 8.3 or later
 * Advanced Custom Fields (or ACF Pro) 6.6 or later. Repeaters and ACF blocks are ACF Pro features; regular field groups work with the free ACF.
+* Visitors need a browser that supports the Popover API (all current major browsers). Without it the markers do nothing and the `hotspotfield:open` event never fires.
 
 Without a compatible ACF version the plugin does nothing except show an admin notice.
 
 == Installation ==
 
 1. Install and activate Advanced Custom Fields (or ACF Pro) 6.6 or later.
-2. Install Hotspot Field for ACF from the Plugins screen (Plugins > Add New) or upload the plugin folder to `/wp-content/plugins/`, then activate it.
+2. Install Hotspot Field for ACF from the Plugins screen (Plugins > Add New Plugin) or upload the plugin folder to `/wp-content/plugins/`, then activate it.
 3. In a field group, add an **Image** field (for example named `photo`) and a field of type **Hotspot** (for example named `hotspots`). In the Hotspot Field's settings, enter `photo` as its **Linked Image Field**.
 4. Edit a post using that field group: choose an image, then click on it to add Hotspots.
 5. Show the Hotspots on the frontend with the `[hotspot_field]` shortcode or a PHP function, as described under Usage below.
@@ -185,6 +186,10 @@ No. Labels and Descriptions are plain text: HTML is stripped when the field is s
 = Does it work without ACF Pro? =
 
 Yes, in regular field groups. Repeaters and ACF blocks need ACF Pro.
+
+= Which browsers does it support? =
+
+Every browser with the Popover API: all current major browsers. In a browser without it, the frontend script stops at once, so the markers open nothing and the `hotspotfield:open` event never fires.
 
 = What happens if ACF is missing or too old? =
 

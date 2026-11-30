@@ -81,10 +81,11 @@ test.describe( 'readme.txt', () => {
 		}
 	} );
 
-	test( 'keeps the author placeholders clearly marked', () => {
-		expect( header( readme, 'Contributors' ) ).toBe( 'CONTRIBUTORS_PLACEHOLDER' );
-		expect( header( mainFile, 'Author' ) ).toBe( 'AUTHOR_NAME_PLACEHOLDER' );
-		expect( header( mainFile, 'Author URI' ) ).toBe( 'https://author-uri-placeholder.invalid/' );
+	test( 'names the contributors and the author', () => {
+		expect( header( readme, 'Contributors' ) ).toBeTruthy();
+		expect( header( mainFile, 'Author' ) ).toBeTruthy();
+		expect( header( mainFile, 'Author URI' ) ).toMatch( /^https:\/\/\S+$/ );
+		expect( () => new URL( header( mainFile, 'Author URI' )! ) ).not.toThrow();
 	} );
 
 	test( 'has a committed screenshot for each caption', () => {

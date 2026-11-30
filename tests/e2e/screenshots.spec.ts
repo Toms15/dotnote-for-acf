@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Locator, type Page } from '@playwright/test';
-import { expect, loadedImage, openEditor, test, wp, wpEval, type Hotspot } from './helpers';
+import { adminId, expect, loadedImage, openEditor, resetMetaBoxesHeight, test, wp, wpEval, type Hotspot } from './helpers';
 
 /**
  * Takes the WordPress.org screenshots, one per caption in readme.txt's
@@ -39,8 +39,9 @@ let imageId: number;
 test.use( { viewport: { width: 1280, height: 900 } } );
 
 test.beforeAll( () => {
+	resetMetaBoxesHeight();
 	imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=An evening landscape', '--porcelain' ) );
-	postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', '--post_author=1', '--post_title=An evening landscape', '--porcelain' ) );
+	postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', `--post_author=${ adminId() }`, '--post_title=An evening landscape', '--porcelain' ) );
 	// The field group shows on this post only, leaving other specs' posts alone.
 	fieldGroupId = wpEval< number >( `
 		$result = acf_import_field_group( array(
@@ -67,14 +68,7 @@ test.afterAll( () => {
 	// Screenshot 1 opens the meta box pane to its full height, a preference
 	// WordPress saves for the user: drop it, or the other specs' block
 	// editor would show no content.
-	wpEval( `
-		$preferences = get_user_meta( 1, $GLOBALS['wpdb']->get_blog_prefix() . 'persisted_preferences', true );
-		if ( is_array( $preferences ) && isset( $preferences['core/edit-post']['metaBoxesMainOpenHeight'] ) ) {
-			unset( $preferences['core/edit-post']['metaBoxesMainOpenHeight'] );
-			update_user_meta( 1, $GLOBALS['wpdb']->get_blog_prefix() . 'persisted_preferences', $preferences );
-		}
-		$result = true;
-	` );
+	resetMetaBoxesHeight();
 	wpEval( `
 		if ( ${ fieldGroupId || 0 } ) { acf_delete_field_group( ${ fieldGroupId || 0 } ); }
 		wp_delete_post( ${ postId || 0 }, true );

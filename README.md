@@ -58,7 +58,7 @@ The environment must be running for everything except `lint:php`.
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Copies the distributable plugin to `build/hotspot-field-for-acf`: git-tracked files minus `.distignore` |
-| `npm run zip` | The same, plus `build/hotspot-field-for-acf.zip`, ready to upload on a site's Plugins > Add New screen |
+| `npm run zip` | The same, plus `build/hotspot-field-for-acf.zip`, ready to upload on a site's Plugins > Add New Plugin screen |
 | `npm run screenshots` | Regenerates the WordPress.org screenshots in `.wordpress-org/` with Playwright (needs the environment) |
 
 `.wordpress-org/` holds the files for the plugin's WordPress.org page (`screenshot-<n>.png`, one per caption in `readme.txt`'s Screenshots section); it is left out of the plugin. A plain `npm run test:e2e` takes the same screenshots into `test-results/wordpress-org/` and leaves the committed ones alone; commit the output of `npm run screenshots` after changing the editor or the frontend.
