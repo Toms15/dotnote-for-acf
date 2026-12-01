@@ -5,7 +5,7 @@
 /.idea
 /.vscode
 /.wp-env-plugins
-# WordPress.org page assets (screenshots, later icon and banner): they go to
+# WordPress.org page assets (icons, banners, screenshots): they go to
 # the SVN assets folder, not into the plugin.
 /.wordpress-org
 /build
