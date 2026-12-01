@@ -71,14 +71,20 @@ GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on
 
 `.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/hotspot-field-for-acf`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/`. Nothing else triggers a deploy.
 
-It needs two repository secrets (Settings > Secrets and variables > Actions), the WordPress.org account that has commit access to the plugin:
+It needs the credentials of the WordPress.org account that has commit access to the plugin, as two secrets of a GitHub Environment named `wordpress-org` that only version tags can deploy to. To set it up (Settings > Environments > New environment):
 
-| Secret | Value |
-| --- | --- |
-| `SVN_USERNAME` | The WordPress.org username |
-| `SVN_PASSWORD` | Its SVN password (WordPress.org profile > Account & Security > SVN credentials) |
+1. Name it `wordpress-org`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add one rule of type **Tag** with the pattern `*.*.*`, the shape of a release tag (no branch rules).
+3. Under **Environment secrets**, add:
 
-Only the commit step receives them, and only on a tag push; `scripts/wporg-svn.sh` passes the password to `svn` on stdin and prints neither.
+   | Secret | Value |
+   | --- | --- |
+   | `SVN_USERNAME` | The WordPress.org username |
+   | `SVN_PASSWORD` | Its SVN password (WordPress.org profile > Account & Security > SVN credentials) |
+
+Don't store them as repository secrets as well: those would be readable by a workflow on any branch.
+
+A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `scripts/wporg-svn.sh` passes the password to `svn` on stdin and prints neither.
 
 To release:
 
@@ -91,7 +97,9 @@ To release:
    git push origin 1.0.1
    ```
 
-The workflow first checks the tag against the plugin's `Version` header, `VERSION` constant and readme `Stable tag`, inside the built zip, and fails naming each one that differs. It also fails if `tags/<version>/` already exists on WordPress.org, so a pushed tag never overwrites a release. To check a version locally:
+   Push one release tag at a time and let its run finish: GitHub keeps only one run waiting behind a running deploy, so a third tag pushed meanwhile cancels the waiting one. Re-run any deploy that shows as cancelled. Dry runs queue separately and never displace a release.
+
+The workflow first checks that the tagged commit is on `main` (`scripts/require-on-main.sh`), then checks the tag against the plugin's `Version` header, `VERSION` constant and readme `Stable tag`, inside the built zip, and fails naming each one that differs. It also fails if `tags/<version>/` already exists on WordPress.org, so a pushed tag never overwrites a release. To check a version locally:
 
 ```sh
 node scripts/release-check.mjs 1.0.1
@@ -104,7 +112,7 @@ npm run zip
 bash scripts/wporg-svn.sh prepare build/hotspot-field-for-acf.zip https://plugins.svn.wordpress.org/hotspot-field-for-acf 1.0.1 /tmp/wporg-svn
 ```
 
-`tests/e2e/deploy.spec.ts` runs the version check and a full release (prepare and commit) against a local SVN repository, and checks the workflow's triggers, secrets and build step. It needs Subversion (`svn`, `svnadmin`); without it the SVN tests are skipped locally (CI installs it).
+`tests/e2e/deploy.spec.ts` runs the version check and a full release (prepare and commit) against a local SVN repository, checks `scripts/require-on-main.sh` against a local Git repository, and checks the workflow's triggers, environment, secrets and build step. It needs Subversion (`svn`, `svnadmin`); without it the SVN tests are skipped locally (CI installs it).
 
 ## Licence
 

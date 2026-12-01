@@ -72,17 +72,31 @@ prepare() {
 		fi
 	done
 
+	# svn add marks executable files svn:executable; a file that has since
+	# lost its executable bit loses the property too.
+	svn propget --recursive svn:executable trunk assets | while IFS= read -r line; do
+		file="${line% - *}"
+		if [ -f "$file" ] && [ ! -x "$file" ]; then
+			svn propdel --quiet svn:executable "$file@"
+		fi
+	done
+
 	# Served with the right type, WordPress.org shows images instead of
 	# offering them as downloads.
 	find assets -path '*/.svn' -prune -o -type f -print | while IFS= read -r file; do
-		case "$file" in
+		case "$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')" in
 			*.png) type=image/png ;;
 			*.jpg | *.jpeg) type=image/jpeg ;;
 			*.gif) type=image/gif ;;
 			*.svg) type=image/svg+xml ;;
 			*) continue ;;
 		esac
-		svn propset --quiet --force svn:mime-type "$type" "$file@"
+		# For an SVG, svn warns that the binary type it is given does not
+		# fit a file that looks like text: expected, so its output is shown
+		# only if propset fails.
+		if ! output="$(svn propset --quiet --force svn:mime-type "$type" "$file@" 2>&1)"; then
+			fail "$output"
+		fi
 	done
 
 	svn copy --quiet trunk "tags/$version"
@@ -99,8 +113,8 @@ prepare() {
 commit() {
 	[ "$#" -eq 2 ] || fail "Usage: $0 commit <working-copy> <version>"
 	local wc="$1" version="$2"
-	[ -n "${SVN_USERNAME:-}" ] || fail "SVN_USERNAME is not set: add it as a repository secret."
-	[ -n "${SVN_PASSWORD:-}" ] || fail "SVN_PASSWORD is not set: add it as a repository secret."
+	[ -n "${SVN_USERNAME:-}" ] || fail "SVN_USERNAME is not set: add it as a secret of the wordpress-org environment."
+	[ -n "${SVN_PASSWORD:-}" ] || fail "SVN_PASSWORD is not set: add it as a secret of the wordpress-org environment."
 	[ -d "$wc/tags/$version" ] || fail "$wc has no prepared tags/$version: run prepare first."
 
 	cd "$wc"

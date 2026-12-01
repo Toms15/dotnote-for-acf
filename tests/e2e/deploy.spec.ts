@@ -158,7 +158,8 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 			.sort();
 
 		// A repository as WordPress.org sets it up, after an earlier release
-		// that shipped a file and a screenshot this release no longer has.
+		// that shipped a file and a screenshot this release no longer has,
+		// and a readme.txt that was executable then.
 		work = mkdtempSync( join( tmpdir(), 'hotspot-wporg-svn-' ) );
 		repo = `file://${ join( work, 'repo' ) }`;
 		execFileSync( 'svnadmin', [ 'create', join( work, 'repo' ) ] );
@@ -166,8 +167,10 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 		const seed = join( work, 'seed' );
 		execFileSync( 'svn', [ 'checkout', '--quiet', repo, seed ] );
 		writeFileSync( join( seed, 'trunk/removed-in-this-release.php' ), '<?php\n' );
+		writeFileSync( join( seed, 'trunk/readme.txt' ), 'Earlier readme\n', { mode: 0o755 } );
 		copyFileSync( join( root, '.wordpress-org/screenshot-1.png' ), join( seed, 'assets/screenshot-99.png' ) );
-		execFileSync( 'svn', [ 'add', '--quiet', join( seed, 'trunk/removed-in-this-release.php' ), join( seed, 'assets/screenshot-99.png' ) ] );
+		execFileSync( 'svn', [ 'add', '--quiet', join( seed, 'trunk/removed-in-this-release.php' ), join( seed, 'trunk/readme.txt' ), join( seed, 'assets/screenshot-99.png' ) ] );
+		execFileSync( 'svn', [ 'propset', '--quiet', 'svn:executable', '*', join( seed, 'trunk/readme.txt' ) ] );
 		execFileSync( 'svn', [ 'commit', '--quiet', '--message', 'Earlier release', seed ] );
 	} );
 
@@ -212,6 +215,12 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 		const mimeType = ( file: string ) => execFileSync( 'svn', [ 'propget', 'svn:mime-type', `${ repo }/assets/${ file }` ], { encoding: 'utf8' } ).trim();
 		expect( mimeType( 'icon-256x256.png' ) ).toBe( 'image/png' );
 		expect( mimeType( 'icon.svg' ) ).toBe( 'image/svg+xml' );
+		expect( prepared.output ).not.toContain( 'binary mime-type' );
+
+		// readme.txt is no longer executable, in trunk or the tag.
+		for ( const path of [ 'trunk', `tags/${ version }` ] ) {
+			expect( execFileSync( 'svn', [ 'proplist', `${ repo }/${ path }/readme.txt` ], { encoding: 'utf8' } ), path ).not.toContain( 'svn:executable' );
+		}
 
 		for ( const output of [ prepared.output, committed.output ] ) {
 			expect( output ).not.toContain( password );
@@ -248,11 +257,79 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 	} );
 } );
 
+test.describe( 'releasing only commits on main', () => {
+	const requireOnMain = join( root, 'scripts/require-on-main.sh' );
+	let clone: string;
+
+	/**
+	 * Runs git in the clone.
+	 *
+	 * @param args Arguments.
+	 */
+	function git( ...args: string[] ): string {
+		return execFileSync( 'git', [ '-C', clone, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args ], { encoding: 'utf8' } ).trim();
+	}
+
+	/**
+	 * Runs the script in the clone.
+	 *
+	 * @param args Arguments.
+	 */
+	function check( ...args: string[] ) {
+		const { GITHUB_ACTIONS: _, ...env } = process.env;
+		const result = spawnSync( 'bash', [ requireOnMain, ...args ], { cwd: clone, encoding: 'utf8', env } );
+		return { status: result.status, output: `${ result.stdout }${ result.stderr }` };
+	}
+
+	test.beforeAll( () => {
+		// A clone whose origin/main has two commits, and a branch off it with
+		// one more that never reached main.
+		clone = mkdtempSync( join( tmpdir(), 'hotspot-require-on-main-' ) );
+		git( 'init', '--quiet', '--initial-branch=main' );
+		git( 'commit', '--quiet', '--allow-empty', '--message', 'First' );
+		git( 'tag', '1.0.0' );
+		git( 'commit', '--quiet', '--allow-empty', '--message', 'Second' );
+		git( 'update-ref', 'refs/remotes/origin/main', 'main' );
+		git( 'checkout', '--quiet', '-b', 'feature' );
+		git( 'commit', '--quiet', '--allow-empty', '--message', 'Not merged' );
+		git( 'tag', '--annotate', '--message', 'Release', '1.0.1' );
+	} );
+
+	test.afterAll( () => {
+		if ( clone ) {
+			rmSync( clone, { recursive: true, force: true } );
+		}
+	} );
+
+	test( 'passes for a tagged commit on main, and for the tip of main', () => {
+		for ( const target of [ '1.0.0', git( 'rev-parse', 'main' ) ] ) {
+			const result = check( target, 'origin/main' );
+			expect( result.output, target ).toContain( 'is on origin/main.' );
+			expect( result.status, target ).toBe( 0 );
+		}
+	} );
+
+	test( 'fails, naming the commit, for a tag on a commit that is not on main', () => {
+		const result = check( '1.0.1' );
+		expect( result.status ).toBe( 1 );
+		expect( result.output ).toContain( `Commit ${ git( 'rev-parse', '1.0.1^{commit}' ) } is not on origin/main: tag a commit that was merged to main.` );
+	} );
+
+	test( 'fails clearly when main or the commit is missing', () => {
+		const noMain = check( '1.0.0', 'origin/missing' );
+		expect( noMain.status ).toBe( 1 );
+		expect( noMain.output ).toContain( 'Cannot find origin/missing: fetch the full history' );
+		const noCommit = check( '9.9.9' );
+		expect( noCommit.status ).toBe( 1 );
+		expect( noCommit.output ).toContain( 'Cannot find the commit 9.9.9.' );
+	} );
+} );
+
 test.describe( 'deploy workflow', () => {
 	type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record< string, string >; with?: Record< string, unknown > };
 	const source = readFileSync( join( root, '.github/workflows/deploy.yml' ), 'utf8' );
 	const workflow = parse( source );
-	const jobs = Object.values( workflow.jobs ) as { env?: Record< string, string >; steps: Step[] }[];
+	const jobs = Object.values( workflow.jobs ) as { env?: Record< string, string >; environment?: string; steps: Step[] }[];
 	const steps = jobs.flatMap( ( job ) => job.steps );
 
 	test( 'runs on version tags, and by hand as a dry run, only', () => {
@@ -271,6 +348,26 @@ test.describe( 'deploy workflow', () => {
 		expect( source.match( /secrets\./g ) ).toHaveLength( 2 );
 	} );
 
+	test( 'runs a tag push, and only a tag push, in the wordpress-org environment', () => {
+		expect( jobs ).toHaveLength( 1 );
+		expect( jobs[ 0 ].environment ).toBe( "${{ github.event_name == 'push' && 'wordpress-org' || '' }}" );
+	} );
+
+	test( 'checks the tagged commit is on main before touching SVN', () => {
+		const names = steps.map( ( step ) => step.name );
+		const onMain = steps.find( ( step ) => step.run?.includes( 'scripts/require-on-main.sh' ) );
+		expect( onMain ).toMatchObject( { if: "github.event_name == 'push'", run: 'bash scripts/require-on-main.sh "$GITHUB_SHA" origin/main' } );
+		const svnSteps = steps.filter( ( step ) => /\bsvn(admin)?\b|wporg-svn\.sh/.test( step.run ?? '' ) );
+		expect( svnSteps.length ).toBeGreaterThan( 0 );
+		for ( const step of svnSteps ) {
+			expect( names.indexOf( step.name ), step.name ).toBeGreaterThan( names.indexOf( onMain!.name ) );
+		}
+	} );
+
+	test( 'never lets a dry run replace a waiting release, nor cancels one', () => {
+		expect( workflow.concurrency ).toEqual( { group: 'deploy-wordpress-org-${{ github.event_name }}', 'cancel-in-progress': false } );
+	} );
+
 	test( 'deploys the zip built by the build script', () => {
 		const runs = steps.map( ( step ) => step.run ?? '' );
 		const build = runs.findIndex( ( script ) => script.trim() === 'npm run zip' );
@@ -285,6 +382,6 @@ test.describe( 'deploy workflow', () => {
 		for ( const step of steps.filter( ( item ) => item.uses ) ) {
 			expect( step.uses ).toMatch( /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/ );
 		}
-		expect( steps.find( ( step ) => step.uses?.startsWith( 'actions/checkout@' ) )?.with ).toEqual( { 'persist-credentials': false } );
+		expect( steps.find( ( step ) => step.uses?.startsWith( 'actions/checkout@' ) )?.with ).toEqual( { 'fetch-depth': 0, 'persist-credentials': false } );
 	} );
 } );
