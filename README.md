@@ -67,6 +67,53 @@ Before the first release, the owner replaces the placeholders `AUTHOR_NAME_PLACE
 
 GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) only run PHPCS and skip the other jobs with a warning.
 
+### Releasing to WordPress.org
+
+`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/hotspot-field-for-acf`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/`. Nothing else triggers a deploy.
+
+It needs the credentials of the WordPress.org account that has commit access to the plugin, as two secrets of a GitHub Environment named `wordpress-org` that only version tags can deploy to. To set it up (Settings > Environments > New environment):
+
+1. Name it `wordpress-org`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add one rule of type **Tag** with the pattern `*.*.*`, the shape of a release tag (no branch rules).
+3. Under **Environment secrets**, add:
+
+   | Secret | Value |
+   | --- | --- |
+   | `SVN_USERNAME` | The WordPress.org username |
+   | `SVN_PASSWORD` | Its SVN password (WordPress.org profile > Account & Security > SVN credentials) |
+
+Don't store them as repository secrets as well: those would be readable by a workflow on any branch.
+
+A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `scripts/wporg-svn.sh` passes the password to `svn` on stdin and prints neither.
+
+To release:
+
+1. Bump the version in `hotspot-field-for-acf.php` (the `Version` header and the `VERSION` constant) and the `Stable tag` in `readme.txt`, and add the version to the readme's Changelog and Upgrade Notice.
+2. Merge that to `main` and wait for CI to pass.
+3. Tag that commit with the bare version (no `v`) and push the tag:
+
+   ```sh
+   git tag 1.0.1
+   git push origin 1.0.1
+   ```
+
+   Push one release tag at a time and let its run finish: GitHub keeps only one run waiting behind a running deploy, so a third tag pushed meanwhile cancels the waiting one. Re-run any deploy that shows as cancelled. Dry runs queue separately and never displace a release.
+
+The workflow first checks that the tagged commit is on `main` (`scripts/require-on-main.sh`), then checks the tag against the plugin's `Version` header, `VERSION` constant and readme `Stable tag`, inside the built zip, and fails naming each one that differs. It also fails if `tags/<version>/` already exists on WordPress.org, so a pushed tag never overwrites a release. To check a version locally:
+
+```sh
+node scripts/release-check.mjs 1.0.1
+```
+
+**Dry run.** Running the workflow by hand (Actions > Deploy to WordPress.org > Run workflow, optionally with a version; it defaults to the plugin's `Version` header) does everything but the commit: builds the zip, checks the version, checks out the SVN repository, stages trunk, the tag and assets, and prints the changes a commit would send and the files of `tags/<version>/` and `assets/`. It never gets the SVN secrets. Until WordPress.org has approved the plugin and created its repository, it prepares against an empty local repository instead (with a warning). The same steps run locally, against the real repository or any other:
+
+```sh
+npm run zip
+bash scripts/wporg-svn.sh prepare build/hotspot-field-for-acf.zip https://plugins.svn.wordpress.org/hotspot-field-for-acf 1.0.1 /tmp/wporg-svn
+```
+
+`tests/e2e/deploy.spec.ts` runs the version check and a full release (prepare and commit) against a local SVN repository, checks `scripts/require-on-main.sh` against a local Git repository, and checks the workflow's triggers, environment, secrets and build step. It needs Subversion (`svn`, `svnadmin`); without it the SVN tests are skipped locally (CI installs it).
+
 ## Licence
 
 GPLv2 or later.
