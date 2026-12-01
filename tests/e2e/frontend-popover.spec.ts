@@ -247,8 +247,15 @@ test.describe( 'Frontend Popover', () => {
 		}
 
 		// A button at the bottom of the viewport opens its Popover above it.
+		// Room above the page lets the scroll put the button's bottom edge on
+		// the viewport's bottom edge, whatever the theme's layout above it.
+		await page.addStyleTag( { content: 'body { padding-top: 100vh !important; }' } );
 		const rug = hotspot( page, 'Rug' );
-		await rug.button.evaluate( ( element ) => element.scrollIntoView( { block: 'end' } ) );
+		await rug.button.evaluate( ( element ) => element.scrollIntoView( { block: 'end', behavior: 'instant' } ) );
+		await expect.poll( async () => {
+			const box = ( await rug.button.boundingBox() )!;
+			return box.y + box.height;
+		} ).toBeCloseTo( 640, 0 );
 		await rug.button.press( 'Enter' );
 		await expect( rug.popover ).toBeVisible();
 		await expectInsideViewportNear( page, rug.popover, rug.button );
@@ -258,10 +265,11 @@ test.describe( 'Frontend Popover', () => {
 		// once there is room there. The wheel scrolls smoothly, over several
 		// frames: measure only once the scroll has ended.
 		const scrollY = await page.evaluate( () => window.scrollY );
-		await page.mouse.wheel( 0, 120 );
-		await expect.poll( () => page.evaluate( () => window.scrollY ) ).toBe( scrollY + 120 );
+		await page.mouse.wheel( 0, 200 );
+		await expect.poll( () => page.evaluate( () => window.scrollY ) ).toBeCloseTo( scrollY + 200, 0 );
 		await expectInsideViewportNear( page, rug.popover, rug.button );
-		expect( ( await rug.popover.boundingBox() )!.y ).toBeGreaterThan( ( await rug.button.boundingBox() )!.y );
+		const anchor = ( await rug.button.boundingBox() )!;
+		expect( ( await rug.popover.boundingBox() )!.y ).toBeGreaterThanOrEqual( anchor.y + anchor.height );
 	} );
 
 	test( 'an open Popover stays with its button when the button scrolls out of view', async ( { page } ) => {
