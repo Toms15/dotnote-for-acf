@@ -148,6 +148,11 @@ jobs:
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Install Subversion
+        # tests/e2e/deploy.spec.ts publishes to a local SVN repository.
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq subversion
       - name: Start wp-env, retrying once on a failure
         # Downloads (WordPress, plugins) sometimes fail transiently, e.g. HTTP
         # 408 while cloning WordPress. A failed clone leaves nothing behind,
