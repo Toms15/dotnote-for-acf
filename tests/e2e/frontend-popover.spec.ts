@@ -254,10 +254,14 @@ test.describe( 'Frontend Popover', () => {
 		await expectInsideViewportNear( page, rug.popover, rug.button );
 		expect( ( await rug.popover.boundingBox() )!.y ).toBeLessThan( ( await rug.button.boundingBox() )!.y );
 
-		// It follows its button when the page scrolls.
+		// It follows its button when the page scrolls, and moves below it
+		// once there is room there. The wheel scrolls smoothly, over several
+		// frames: measure only once the scroll has ended.
+		const scrollY = await page.evaluate( () => window.scrollY );
 		await page.mouse.wheel( 0, 120 );
-		await expect.poll( async () => ( await rug.button.boundingBox() )!.y - ( await rug.popover.boundingBox() )!.y ).toBeGreaterThan( 0 );
+		await expect.poll( () => page.evaluate( () => window.scrollY ) ).toBe( scrollY + 120 );
 		await expectInsideViewportNear( page, rug.popover, rug.button );
+		expect( ( await rug.popover.boundingBox() )!.y ).toBeGreaterThan( ( await rug.button.boundingBox() )!.y );
 	} );
 
 	test( 'an open Popover stays with its button when the button scrolls out of view', async ( { page } ) => {
