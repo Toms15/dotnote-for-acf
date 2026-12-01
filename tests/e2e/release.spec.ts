@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './helpers';
 
@@ -131,6 +131,20 @@ test.describe( 'WordPress.org assets', () => {
 		const svgTag = svg.match( /<svg\b[^>]*>/ )?.[ 0 ] ?? '';
 		expect( svgTag ).toMatch( /\bviewBox="0 0 (\d+) \1"/ );
 	} );
+
+	test( 'has an SVG icon with no scripts, external references or embedded rasters', () => {
+		const svg = readFileSync( join( assets, 'icon.svg' ), 'utf8' );
+		expect( svg ).not.toMatch( /<script\b/i );
+		expect( svg ).not.toMatch( /<foreignObject\b/i );
+		expect( svg, 'no on* event handler attributes' ).not.toMatch( /\son[a-z]+\s*=/i );
+		expect( svg, 'no href or xlink:href' ).not.toMatch( /\bhref\s*=/i );
+		expect( svg, 'no embedded rasters' ).not.toMatch( /<image\b|data:/i );
+		expect( svg ).not.toMatch( /@import/i );
+		// url() may only point at a fragment of this file, such as a gradient.
+		for ( const [ , target ] of svg.matchAll( /url\(\s*['"]?([^'")]*)/gi ) ) {
+			expect( target, `url(${ target }) is local` ).toMatch( /^#/ );
+		}
+	} );
 } );
 
 test.describe( 'distributable zip', () => {
@@ -163,6 +177,12 @@ test.describe( 'distributable zip', () => {
 	} );
 
 	test( 'leaves out the WordPress.org assets', () => {
-		expect( files.filter( ( file ) => /(^|\/)\.wordpress-org\/|(^|\/)(icon|banner|screenshot)-[^/]*\.(png|jpe?g|svg)$|(^|\/)icon\.svg$/.test( file ) ) ).toEqual( [] );
+		// Only the plugin root is checked by name: plugin images deeper in, such
+		// as assets/img/icon-pin.svg, may share a WordPress.org asset's prefix.
+		const wporgNames = readdirSync( join( root, '.wordpress-org' ) );
+		expect( wporgNames.length ).toBeGreaterThan( 0 );
+		expect( files.filter( ( file ) => file.startsWith( 'hotspot-field-for-acf/.wordpress-org/' ) ) ).toEqual( [] );
+		const rootFiles = files.map( ( file ) => file.replace( /^hotspot-field-for-acf\//, '' ) ).filter( ( file ) => file && ! file.includes( '/' ) );
+		expect( rootFiles.filter( ( file ) => wporgNames.includes( file ) || /^(icon|banner|screenshot)-[^/]*\.(png|jpe?g|gif|svg)$|^icon\.svg$/.test( file ) ) ).toEqual( [] );
 	} );
 } );
