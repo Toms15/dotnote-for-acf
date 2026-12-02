@@ -232,7 +232,7 @@ plugin_version() { sed -n 's/^ \* Version: *//p' "$SLUG.php" | head -n1; }
 wporg_user() { sed -n 's/^Contributors: *//p' readme.txt | head -n1; }
 
 # set_env_secret NAME VALUE sets a secret of the wordpress-org environment
-# (not a repository secret: see README, Releasing to WordPress.org).
+# (not a repository secret: see docs/development.md, Releasing to WordPress.org).
 set_env_secret() {
   if printf '%s' "$2" | gh secret set "$1" --env wordpress-org --repo "$REPO" >/dev/null; then
     WRITTEN_SECRET+=("$1 (environment wordpress-org)")
@@ -371,7 +371,7 @@ else
   fail "$SVN_URL doesn't exist yet: wait for the approval email, then re-run."
 fi
 if curl -sfI "$SVN_URL/tags/$VERSION/" >/dev/null; then
-  fail "tags/$VERSION already exists on WordPress.org: bump the version (README, To release) first."
+  fail "tags/$VERSION already exists on WordPress.org: bump the version (docs/development.md, To release) first."
 fi
 printf '  %s✓ tags/%s is free%s\n' "$GREEN" "$VERSION" "$RESET"
 pause "Press Enter to continue"
@@ -452,7 +452,7 @@ require_ci_green
 tagged=$(remote_tag_sha) || fail "couldn't read the tags on origin: check your network and access, then re-run."
 if [[ -n "$tagged" ]]; then
   # A re-run after a failed deploy: the tag is out, so retry its run instead of pushing.
-  [[ "$tagged" == "$SHA" ]] || fail "tag $VERSION on origin points at another commit ($tagged): bump the version (README, To release)."
+  [[ "$tagged" == "$SHA" ]] || fail "tag $VERSION on origin points at another commit ($tagged): bump the version (docs/development.md, To release)."
   printf '  %s✓ tag %s is already on origin at this commit%s\n' "$GREEN" "$VERSION" "$RESET"
   run=$(deploy_run push "$VERSION") || fail "couldn't list the deploy runs: check 'gh auth status' and re-run."
   [[ -n "$run" ]] || fail "tag $VERSION has no deploy run: look in the Actions tab."
