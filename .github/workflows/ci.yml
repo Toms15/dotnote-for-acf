@@ -14,7 +14,7 @@ permissions:
 
 # Third-party actions are pinned to commit SHAs (tag in the trailing comment).
 # The ACF Pro licence is passed only to the steps that download ACF Pro (and
-# to the job that checks it is available); the scripts never print it.
+# to the step that checks it is available); the scripts never print it.
 # Composer gets the workflow token only in the step that installs packages.
 
 jobs:
@@ -45,27 +45,25 @@ jobs:
       - run: composer lint
 
   acf-pro:
+    # Runs without the secret (pull requests from forks or Dependabot) fail
+    # here, and the jobs that need ACF Pro are skipped: a red check rather
+    # than a green one that tested nothing.
     name: ACF Pro licence
     runs-on: ubuntu-latest
-    outputs:
-      available: ${{ steps.check.outputs.available }}
     steps:
-      - id: check
+      - name: Check the ACF_PRO_LICENSE secret is available
         env:
           ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
         run: |
-          if [ -n "$ACF_PRO_LICENSE" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "The ACF_PRO_LICENSE secret is available."
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=ACF Pro licence unavailable::The ACF_PRO_LICENSE secret is not available to this run (for example a pull request from a fork or Dependabot). PHPUnit, Plugin Check and Playwright need ACF Pro in wp-env and are skipped."
+          if [ -z "$ACF_PRO_LICENSE" ]; then
+            echo "::error title=ACF Pro licence unavailable::The ACF_PRO_LICENSE secret is not available to this run (for example a pull request from a fork or Dependabot), so PHPUnit, Plugin Check and Playwright cannot run. A maintainer must push the changes to a branch of this repository and run CI from there."
+            exit 1
           fi
+          echo "The ACF_PRO_LICENSE secret is available."
 
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
     needs: acf-pro
-    if: needs.acf-pro.outputs.available == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -119,7 +117,6 @@ jobs:
   e2e:
     name: Plugin Check and Playwright
     needs: acf-pro
-    if: needs.acf-pro.outputs.available == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,7 +183,6 @@ jobs:
     # there too.
     name: Playwright ACF blocks (WordPress 6.8)
     needs: acf-pro
-    if: needs.acf-pro.outputs.available == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

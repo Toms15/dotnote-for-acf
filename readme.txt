@@ -1,5 +1,5 @@
 === Hotspot Field for ACF ===
-Contributors: CONTRIBUTORS_PLACEHOLDER
+Contributors: toms15
 Tags: acf, hotspots, image, points of interest, custom fields
 Requires at least: 6.8
 Tested up to: 7.1

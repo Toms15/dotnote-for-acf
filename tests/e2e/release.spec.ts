@@ -82,10 +82,9 @@ test.describe( 'readme.txt', () => {
 	} );
 
 	test( 'names the contributors and the author', () => {
-		expect( header( readme, 'Contributors' ) ).toBeTruthy();
-		expect( header( mainFile, 'Author' ) ).toBeTruthy();
-		expect( header( mainFile, 'Author URI' ) ).toMatch( /^https:\/\/\S+$/ );
-		expect( () => new URL( header( mainFile, 'Author URI' )! ) ).not.toThrow();
+		expect( header( readme, 'Contributors' ) ).toBe( 'toms15' );
+		expect( header( mainFile, 'Author' ) ).toBe( 'Tommaso Costantini' );
+		expect( header( mainFile, 'Author URI' ) ).toBe( 'https://github.com/Toms15' );
 	} );
 
 	test( 'has a committed screenshot for each caption', () => {
@@ -174,6 +173,15 @@ test.describe( 'distributable zip', () => {
 	test( 'leaves out development files', () => {
 		const top = new Set( files.map( ( file ) => file.split( '/' )[ 1 ] ).filter( Boolean ) );
 		expect( [ ...top ].sort() ).toEqual( [ 'assets', 'hotspot-field-for-acf.php', 'includes', 'readme.txt' ] );
+	} );
+
+	test( 'ships no placeholder left to fill in', () => {
+		const texts = files.filter( ( file ) => /\.(php|txt|js|css|json|svg)$/.test( file ) );
+		expect( texts ).toContain( 'hotspot-field-for-acf/readme.txt' );
+		for ( const file of texts ) {
+			const text = readFileSync( join( root, 'build', file ), 'utf8' );
+			expect( text, file ).not.toMatch( /[A-Z]+_PLACEHOLDER\b|\.invalid\b/ );
+		}
 	} );
 
 	test( 'leaves out the WordPress.org assets', () => {

@@ -5,8 +5,8 @@
  * Version:           1.0.0
  * Requires at least: 6.8
  * Requires PHP:      8.3
- * Author:            AUTHOR_NAME_PLACEHOLDER
- * Author URI:        https://author-uri-placeholder.invalid/
+ * Author:            Tommaso Costantini
+ * Author URI:        https://github.com/Toms15
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       hotspot-field-for-acf
