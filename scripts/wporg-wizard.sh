@@ -314,6 +314,9 @@ preflight() {
   [[ "$SHA" == "$(git rev-parse origin/main)" ]] || fail "main isn't in sync with origin/main: git pull first."
   VERSION=$(plugin_version); WPORG_USER=$(wporg_user)
   [[ -n "$VERSION" && -n "$WPORG_USER" ]] || fail "couldn't read the Version header or the readme's Contributors."
+  # deploy.yml only deploys tags matching [0-9]+.[0-9]+.[0-9]+: anything else
+  # would push a tag that never deploys.
+  [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the Version header is '$VERSION': use a bare X.Y.Z (e.g. 1.0.0), the only tags that deploy."
 }
 
 submit_phase() {
@@ -393,6 +396,8 @@ rules=$(gh api "repos/$REPO/environments/wordpress-org/deployment-branch-policie
 case "$rules" in
   "tag *.*.*") printf '  %s✓ only the tag rule *.*.* in place%s\n' "$GREEN" "$RESET" ;;
   "")
+    confirm "Add the tag rule *.*.* to wordpress-org, so only version tags can deploy?" \
+      || fail "the deploy needs that rule: re-run when ready."
     gh api -X POST "repos/$REPO/environments/wordpress-org/deployment-branch-policies" \
       -f name='*.*.*' -f type=tag >/dev/null || fail "couldn't add the tag rule *.*.*."
     printf '  %s✓ added tag rule *.*.*%s\n' "$GREEN" "$RESET" ;;
@@ -416,6 +421,10 @@ else
   step "Generate a new SVN password and copy it (it's shown once)."
   ask_secret SVN_PASSWORD "Paste the SVN password:" || fail "no password entered."
   [[ -n "$SVN_PASSWORD" ]] || fail "no password entered."
+  if [[ "$have" != "2" ]]; then
+    confirm "Set SVN_USERNAME ($SVN_USERNAME) and SVN_PASSWORD on the wordpress-org environment?" \
+      || { unset SVN_PASSWORD; fail "secrets not set: the deploy needs them, re-run when ready."; }
+  fi
   set_env_secret SVN_USERNAME "$SVN_USERNAME"
   set_env_secret SVN_PASSWORD "$SVN_PASSWORD"
   unset SVN_PASSWORD
