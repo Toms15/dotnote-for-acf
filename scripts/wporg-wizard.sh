@@ -206,14 +206,18 @@ finish() {
 #                                          the wordpress-org environment, dry run,
 #                                          version tag, deploy, plugin page
 #
-# The release phase is safe to re-run for later versions: it keeps an existing
-# environment and its tag rule, and asks before replacing the SVN secrets.
+# The release phase is safe to re-run: for later versions it keeps a correct
+# environment and asks before replacing the SVN secrets; after a failed deploy
+# it finds the tag already on origin and offers to re-run that deploy.
 # Nothing is written to .env: the SVN password goes only to GitHub.
 
 REPO="Toms15/hotspot-field-for-acf"
 SLUG="hotspot-field-for-acf"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 ZIP="build/$SLUG.zip"
+ENV_SETTINGS="https://github.com/$REPO/settings/environments"
+RERUN_HINT="Fix the cause, then re-run: bash scripts/wporg-wizard.sh release"
+DEPLOY_HINT="Fix the cause (a rejected login? re-run 'bash scripts/wporg-wizard.sh release' and replace the SVN secrets): the wizard then offers to re-run this deploy."
 
 # fail "msg" stops the wizard with an error.
 fail() { printf '\n'; warn "$1"; printf '\n'; exit 1; }
@@ -224,7 +228,7 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required: install it and
 # plugin_version prints the Version header of the main plugin file.
 plugin_version() { sed -n 's/^ \* Version: *//p' "$SLUG.php" | head -n1; }
 
-# wporg_user prints the readme's Contributors (the WordPress.org account).
+# wporg_user prints the readme's Contributors (the WordPress.org profile).
 wporg_user() { sed -n 's/^Contributors: *//p' readme.txt | head -n1; }
 
 # set_env_secret NAME VALUE sets a secret of the wordpress-org environment
@@ -238,21 +242,65 @@ set_env_secret() {
   fi
 }
 
-# watch_latest_run EVENT waits for the newest deploy.yml run of EVENT that
-# started after STARTED_AT and follows it to the end.
-watch_latest_run() {
-  local id="" tries=0
-  while [[ -z "$id" && $tries -lt 30 ]]; do
+# deploy_run EVENT [TAG] prints "id status conclusion" of the newest deploy.yml
+# run of EVENT for commit SHA (for a tag push, of tag TAG), or nothing.
+deploy_run() {
+  local tag="${2:-}"
+  gh run list --repo "$REPO" --workflow deploy.yml --event "$1" --commit "$SHA" --limit 20 \
+    --json databaseId,headBranch,status,conclusion \
+    --jq "[.[] | select(\"$tag\" == \"\" or .headBranch == \"$tag\")] | sort_by(.databaseId) | last
+          | select(. != null) | \"\(.databaseId) \(.status) \(.conclusion)\""
+}
+
+# run_id_of EVENT [TAG] sets RUN_ID to the id deploy_run finds, or 0.
+run_id_of() {
+  local run
+  run=$(deploy_run "$@") || fail "couldn't list the deploy runs: check 'gh auth status' and re-run."
+  RUN_ID="${run%% *}"; RUN_ID="${RUN_ID:-0}"
+}
+
+# wait_new_run EVENT AFTER [TAG] waits for a deploy run newer than run id AFTER
+# (as deploy_run finds it) and sets RUN_ID to it. Run ids only grow, so this
+# needs no clock.
+wait_new_run() {
+  local event="$1" after="$2" tries=0
+  RUN_ID=0
+  while (( RUN_ID <= after )); do
+    (( tries < 30 )) || fail "no deploy run showed up: look in the Actions tab."
     sleep 2; tries=$((tries + 1))
-    id=$(gh run list --repo "$REPO" --workflow deploy.yml --event "$1" --limit 5 \
-      --json databaseId,createdAt \
-      --jq "[.[] | select(.createdAt >= \"$STARTED_AT\")][0].databaseId // empty")
+    run_id_of "$event" "${3:-}"
   done
-  [[ -n "$id" ]] || fail "no deploy run showed up: look in the Actions tab."
-  note "https://github.com/$REPO/actions/runs/$id"
-  gh run watch "$id" --repo "$REPO" --exit-status >/dev/null \
-    && printf '  %s✓ run %s passed%s\n' "$GREEN" "$id" "$RESET" \
-    || fail "run $id failed: open it, fix the cause, and re-run this phase."
+}
+
+# follow_run ID HINT follows run ID to the end; HINT says what to do if it fails.
+follow_run() {
+  note "https://github.com/$REPO/actions/runs/$1"
+  if gh run watch "$1" --repo "$REPO" --exit-status >/dev/null; then
+    printf '  %s✓ run %s passed%s\n' "$GREEN" "$1" "$RESET"
+  else
+    fail "run $1 failed: open it to see why. $2"
+  fi
+}
+
+# require_ci_green fails unless the CI workflow's push run for SHA on main
+# passed. Only CI counts: the Deploy runs of the same commit don't.
+require_ci_green() {
+  local ci
+  ci=$(gh run list --repo "$REPO" --workflow ci.yml --event push --branch main --commit "$SHA" --limit 1 \
+    --json status,conclusion --jq '.[0] | select(. != null) | "\(.status) \(.conclusion)"') \
+    || fail "couldn't read the CI runs: check 'gh auth status' and re-run."
+  case "$ci" in
+    "completed success") printf '  %s✓ CI on main is green%s\n' "$GREEN" "$RESET" ;;
+    "") fail "no CI run found for $SHA on main: wait for CI to start, then re-run." ;;
+    completed*) fail "CI on main failed for this commit (${ci#completed }): fix main first." ;;
+    *) fail "CI on main is still running: wait for it to pass, then re-run." ;;
+  esac
+}
+
+# remote_tag_sha prints the commit tag VERSION points at on origin, or nothing.
+remote_tag_sha() {
+  git ls-remote --tags origin \
+    | awk -v t="refs/tags/$VERSION" '$2 == t { s = $1 } $2 == t "^{}" { p = $1 } END { print (p != "" ? p : s) }'
 }
 
 preflight() {
@@ -261,8 +309,9 @@ preflight() {
   gh auth status >/dev/null 2>&1 || fail "gh isn't logged in: run 'gh auth login' and re-run."
   [[ "$(git branch --show-current)" == "main" ]] || fail "check out main first (git switch main)."
   [[ -z "$(git status --porcelain)" ]] || fail "the working tree has changes: commit or stash them first."
-  git fetch --quiet origin main
-  [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "main isn't in sync with origin/main: git pull first."
+  git fetch --quiet origin main || fail "couldn't fetch origin/main: check your network and access, then re-run."
+  SHA=$(git rev-parse HEAD)
+  [[ "$SHA" == "$(git rev-parse origin/main)" ]] || fail "main isn't in sync with origin/main: git pull first."
   VERSION=$(plugin_version); WPORG_USER=$(wporg_user)
   [[ -n "$VERSION" && -n "$WPORG_USER" ]] || fail "couldn't read the Version header or the readme's Contributors."
 }
@@ -284,7 +333,7 @@ stage "Log into WordPress.org as $WPORG_USER"
 open_url "https://login.wordpress.org/"
 step "Log in as $WPORG_USER. Forgot the password? Use 'Lost your password?' with your email."
 step "Make sure the account's email address is confirmed: review mail goes there."
-warn "WordPress.org asks plugin committers for two-factor authentication: if"
+warn "WordPress.org may ask plugin committers for two-factor authentication: if"
 warn "it offers to set it up (Edit profile > Account & Security), do it now."
 open_url "https://profiles.wordpress.org/me/"
 step "Check the profile address ends in /$WPORG_USER/: that is the readme's Contributors."
@@ -335,30 +384,39 @@ else
 JSON
   printf '  %s✓ created%s\n' "$GREEN" "$RESET"
 fi
-if gh api "repos/$REPO/environments/wordpress-org/deployment-branch-policies" \
-     --jq '.branch_policies[] | select(.type == "tag" and .name == "*.*.*") | .id' | grep -q .; then
-  printf '  %s✓ tag rule *.*.* in place%s\n' "$GREEN" "$RESET"
-else
-  gh api -X POST "repos/$REPO/environments/wordpress-org/deployment-branch-policies" \
-    -f name='*.*.*' -f type=tag >/dev/null || fail "couldn't add the tag rule *.*.*."
-  printf '  %s✓ added tag rule *.*.*%s\n' "$GREEN" "$RESET"
-fi
-note "Check: Settings > Environments > wordpress-org lists only the Tag rule *.*.*"
-open_url "https://github.com/$REPO/settings/environments"
+custom=$(gh api "repos/$REPO/environments/wordpress-org" --jq '.deployment_branch_policy.custom_branch_policies // false') \
+  || fail "couldn't read the environment wordpress-org: check 'gh auth status' and re-run."
+[[ "$custom" == "true" ]] || fail "wordpress-org doesn't limit which refs deploy: in $ENV_SETTINGS > wordpress-org, set Deployment branches and tags to 'Selected branches and tags', then re-run."
+rules=$(gh api "repos/$REPO/environments/wordpress-org/deployment-branch-policies" --paginate \
+  --jq '.branch_policies[] | "\(.type // "branch") \(.name)"') \
+  || fail "couldn't read the deployment rules of wordpress-org: check 'gh auth status' and re-run."
+case "$rules" in
+  "tag *.*.*") printf '  %s✓ only the tag rule *.*.* in place%s\n' "$GREEN" "$RESET" ;;
+  "")
+    gh api -X POST "repos/$REPO/environments/wordpress-org/deployment-branch-policies" \
+      -f name='*.*.*' -f type=tag >/dev/null || fail "couldn't add the tag rule *.*.*."
+    printf '  %s✓ added tag rule *.*.*%s\n' "$GREEN" "$RESET" ;;
+  *) fail "wordpress-org has deployment rules other than the one Tag rule *.*.* (${rules//$'\n'/, }): keep only that rule in $ENV_SETTINGS > wordpress-org, then re-run." ;;
+esac
 pause "Press Enter to continue"
 
 stage "SVN credentials"
-have=$(gh secret list --env wordpress-org --repo "$REPO" --json name --jq '[.[].name] | map(select(. == "SVN_USERNAME" or . == "SVN_PASSWORD")) | length')
+have=$(gh secret list --env wordpress-org --repo "$REPO" --json name --jq '[.[].name] | map(select(. == "SVN_USERNAME" or . == "SVN_PASSWORD")) | length') \
+  || fail "couldn't list the secrets of wordpress-org: check 'gh auth status' and re-run."
 if [[ "$have" == "2" ]] && ! confirm "SVN_USERNAME and SVN_PASSWORD are already set. Replace them?"; then
   note "Keeping the current secrets."
 else
+  say "SVN usernames are case-sensitive: give the username you log into WordPress.org"
+  say "with, letter case included. It can differ from the profile address ($WPORG_USER)."
+  ask SVN_USERNAME "WordPress.org username [Enter for $WPORG_USER]:" || fail "no username entered."
+  SVN_USERNAME="${SVN_USERNAME:-$WPORG_USER}"
   say "WordPress.org uses a separate SVN password, generated in your profile."
   open_url "https://profiles.wordpress.org/me/profile/edit/group/3/?screen=svn-password"
   step "If that page doesn't open on it: Edit profile > Account & Security > SVN credentials."
   step "Generate a new SVN password and copy it (it's shown once)."
-  ask_secret SVN_PASSWORD "Paste the SVN password:"
+  ask_secret SVN_PASSWORD "Paste the SVN password:" || fail "no password entered."
   [[ -n "$SVN_PASSWORD" ]] || fail "no password entered."
-  set_env_secret SVN_USERNAME "$WPORG_USER"
+  set_env_secret SVN_USERNAME "$SVN_USERNAME"
   set_env_secret SVN_PASSWORD "$SVN_PASSWORD"
   unset SVN_PASSWORD
 fi
@@ -366,11 +424,13 @@ pause "Press Enter to continue"
 
 stage "Dry run on main"
 say "The dry run builds, checks the version and stages the SVN copy, without committing."
+note "It doesn't log into SVN: only the real deploy checks the SVN credentials."
 if confirm "Start the dry run of Deploy to WordPress.org on main?"; then
-  STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  run_id_of workflow_dispatch; before="$RUN_ID"
   gh workflow run deploy.yml --repo "$REPO" --ref main >/dev/null || fail "couldn't start the dry run."
   step "Waiting for it to finish (a few minutes) …"
-  watch_latest_run workflow_dispatch
+  wait_new_run workflow_dispatch "$before"
+  follow_run "$RUN_ID" "$RERUN_HINT"
   note "Its log lists what tags/$VERSION and assets/ would get: skim it if you like."
 else
   note "Skipped the dry run."
@@ -378,20 +438,51 @@ fi
 pause "Press Enter to continue"
 
 stage "Tag $VERSION and deploy"
-SHA=$(git rev-parse HEAD)
-say "Tagging main at $(git log -1 --format='%h %s' "$SHA")"
-pending=$(gh api "repos/$REPO/commits/$SHA/check-runs" --paginate \
-  --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped")] | length' | awk '{s+=$1} END {print s+0}')
-[[ "$pending" == "0" ]] || fail "CI on main isn't green yet ($pending check runs not passed): wait, then re-run."
-printf '  %s✓ CI on main is green%s\n' "$GREEN" "$RESET"
-warn "Pushing the tag publishes $VERSION to WordPress.org. A release can't be taken back."
-confirm "Push tag $VERSION and deploy?" || fail "not tagged: re-run when ready."
-git tag "$VERSION" "$SHA" 2>/dev/null || [[ "$(git rev-parse "$VERSION^{commit}")" == "$SHA" ]] || fail "tag $VERSION exists on another commit."
-STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-git push --quiet origin "$VERSION" || fail "couldn't push the tag."
-printf '  %s✓ pushed%s tag %s\n' "$GREEN" "$RESET" "$VERSION"
-step "Following the deploy …"
-watch_latest_run push
+say "Release commit: main at $(git log -1 --format='%h %s' "$SHA")"
+require_ci_green
+tagged=$(remote_tag_sha) || fail "couldn't read the tags on origin: check your network and access, then re-run."
+if [[ -n "$tagged" ]]; then
+  # A re-run after a failed deploy: the tag is out, so retry its run instead of pushing.
+  [[ "$tagged" == "$SHA" ]] || fail "tag $VERSION on origin points at another commit ($tagged): bump the version (README, To release)."
+  printf '  %s✓ tag %s is already on origin at this commit%s\n' "$GREEN" "$VERSION" "$RESET"
+  run=$(deploy_run push "$VERSION") || fail "couldn't list the deploy runs: check 'gh auth status' and re-run."
+  [[ -n "$run" ]] || fail "tag $VERSION has no deploy run: look in the Actions tab."
+  read -r RUN_ID status conclusion <<<"$run"
+  if [[ "$status" != "completed" ]]; then
+    step "Its deploy run $RUN_ID is still going; following it …"
+  elif [[ "$conclusion" == "success" ]]; then
+    printf '  %s✓ its deploy run %s already passed%s\n' "$GREEN" "$RUN_ID" "$RESET"
+    RUN_ID=""
+  else
+    warn "Its deploy run $RUN_ID ended with: $conclusion."
+    note "https://github.com/$REPO/actions/runs/$RUN_ID"
+    warn "Re-running it publishes $VERSION to WordPress.org. A release can't be taken back."
+    confirm "Re-run the failed jobs of run $RUN_ID, with the current SVN secrets?" || fail "not re-run: re-run this phase when ready."
+    gh run rerun "$RUN_ID" --failed --repo "$REPO" >/dev/null || fail "couldn't re-run run $RUN_ID: re-run it from the Actions tab."
+    tries=0
+    while [[ "$status" == "completed" ]]; do
+      (( tries < 30 )) || fail "run $RUN_ID didn't restart: look in the Actions tab."
+      sleep 2; tries=$((tries + 1))
+      status=$(gh run view "$RUN_ID" --repo "$REPO" --json status --jq .status) \
+        || fail "couldn't read run $RUN_ID: check 'gh auth status' and re-run."
+    done
+    step "Following the re-run …"
+  fi
+else
+  warn "Pushing the tag publishes $VERSION to WordPress.org. A release can't be taken back."
+  confirm "Push tag $VERSION and deploy?" || fail "not tagged: re-run when ready."
+  if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+    [[ "$(git rev-parse "$VERSION^{commit}")" == "$SHA" ]] || fail "the local tag $VERSION is on another commit: delete it (git tag -d $VERSION) and re-run."
+  else
+    git tag "$VERSION" "$SHA" || fail "couldn't create the tag $VERSION."
+  fi
+  run_id_of push "$VERSION"; before="$RUN_ID"
+  git push --quiet origin "refs/tags/$VERSION" || fail "couldn't push the tag."
+  printf '  %s✓ pushed%s tag %s\n' "$GREEN" "$RESET" "$VERSION"
+  step "Following the deploy …"
+  wait_new_run push "$before" "$VERSION"
+fi
+[[ -z "$RUN_ID" ]] || follow_run "$RUN_ID" "$DEPLOY_HINT"
 pause "Press Enter to continue"
 
 stage "Check the plugin page"
