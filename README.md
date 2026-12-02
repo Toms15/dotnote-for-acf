@@ -40,7 +40,7 @@ The Hotspot Field's settings in a field group: the Linked Image Field is chosen 
 - WordPress 6.8 or later
 - PHP 8.3 or later
 - Advanced Custom Fields (or ACF Pro) 6.6 or later. Repeaters and ACF blocks are ACF Pro features; regular field groups work with the free ACF.
-- Visitors need a browser that supports the Popover API (all current major browsers).
+- Visitors need a browser that supports the Popover API (all current major browsers). Without it the markers do nothing and the `hotspotfield:open` event never fires.
 
 Without a compatible ACF version the plugin does nothing except show an admin notice.
 
@@ -82,7 +82,7 @@ Renders a field of the post's field groups, or of the current row inside a `have
 
 ### Repeaters
 
-`hotspot_field_render_hotspots()` renders a list of Hotspots on an image given as an ID, an ACF image array or a URL. In a repeater named `rooms` whose rows have their own `photo` and `hotspots`:
+`hotspot_field_render_hotspots()` renders a list of Hotspots on an image given as an ID, an ACF image array or a URL (`0` renders nothing, hence the `?: 0` for an empty image field). In a repeater named `rooms` whose rows have their own `photo` and `hotspots`:
 
 ```php
 <?php
@@ -137,6 +137,8 @@ document.addEventListener( 'hotspotfield:open', function ( event ) {
     showMyDialog( name, event.detail.hotspot.description );
 } );
 ```
+
+Use the button's text to name the Hotspot: `detail.hotspot.label` is empty for a Hotspot saved without a Label, whereas the button falls back to "Hotspot 1", "Hotspot 2" and so on.
 
 ## Contributing
 
