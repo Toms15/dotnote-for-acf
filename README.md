@@ -71,6 +71,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on
 
 `.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/hotspot-field-for-acf`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/`. Nothing else triggers a deploy.
 
+`scripts/wporg-wizard.sh` walks the owner through the manual steps: `bash scripts/wporg-wizard.sh submit` builds the zip and guides the submission for review; once WordPress.org has approved the plugin, `bash scripts/wporg-wizard.sh release` sets up the environment below with its tag rule and SVN secrets, runs a dry run, pushes the version tag and follows the deploy. It writes nothing to `.env` and asks before every step that changes GitHub or WordPress.org.
+
 It needs the credentials of the WordPress.org account that has commit access to the plugin, as two secrets of a GitHub Environment named `wordpress-org` that only version tags can deploy to. To set it up (Settings > Environments > New environment):
 
 1. Name it `wordpress-org`.
