@@ -63,9 +63,9 @@ The environment must be running for everything except `lint:php`.
 
 `.wordpress-org/` holds the files for the plugin's WordPress.org page (`screenshot-<n>.png`, one per caption in `readme.txt`'s Screenshots section); it is left out of the plugin. A plain `npm run test:e2e` takes the same screenshots into `test-results/wordpress-org/` and leaves the committed ones alone; commit the output of `npm run screenshots` after changing the editor or the frontend.
 
-Before the first release, the owner replaces the placeholders `AUTHOR_NAME_PLACEHOLDER` and `https://author-uri-placeholder.invalid/` (`hotspot-field-for-acf.php`) and `CONTRIBUTORS_PLACEHOLDER` (`readme.txt`).
+The plugin's `Author` and `Author URI` (`hotspot-field-for-acf.php`) and the readme's `Contributors` name the WordPress.org account that owns the plugin; `tests/e2e/release.spec.ts` checks them, and that no `*_PLACEHOLDER` or `.invalid` value is left in the distributable plugin.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) only run PHPCS and skip the other jobs with a warning.
+GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) fail on purpose: the ACF Pro licence job reports an error and the jobs that need ACF Pro are skipped, so such a pull request never shows a green check that tested nothing. To test one, a maintainer pushes its commits to a branch of this repository and runs CI there. `tests/e2e/ci-workflow.spec.ts` checks this policy.
 
 ### Releasing to WordPress.org
 
