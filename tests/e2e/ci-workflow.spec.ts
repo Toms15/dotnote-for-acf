@@ -13,7 +13,8 @@ const root = join( __dirname, '..', '..' );
 const source = readFileSync( join( root, '.github/workflows/ci.yml' ), 'utf8' );
 type Step = { name?: string; run?: string; env?: Record< string, string > };
 type Job = { needs?: string | string[]; if?: string; env?: Record< string, string >; steps: Step[] };
-const jobs = parse( source ).jobs as Record< string, Job >;
+const workflow = parse( source ) as { env?: Record< string, string >; jobs: Record< string, Job > };
+const jobs = workflow.jobs;
 const licenceStep = jobs[ 'acf-pro' ].steps.find( ( step ) => step.env?.ACF_PRO_LICENSE );
 
 /**
@@ -23,7 +24,7 @@ const licenceStep = jobs[ 'acf-pro' ].steps.find( ( step ) => step.env?.ACF_PRO_
  */
 function checkLicence( licence: string ) {
 	const { GITHUB_ACTIONS: _, ACF_PRO_LICENSE: __, ...base } = process.env;
-	const result = spawnSync( 'bash', [ '-e', '-c', licenceStep!.run! ], { encoding: 'utf8', env: { ...base, ACF_PRO_LICENSE: licence } } );
+	const result = spawnSync( 'bash', [ '--noprofile', '--norc', '-eo', 'pipefail', '-c', licenceStep!.run! ], { encoding: 'utf8', env: { ...base, ACF_PRO_LICENSE: licence } } );
 	return { status: result.status, output: `${ result.stdout }${ result.stderr }` };
 }
 
@@ -51,6 +52,7 @@ test.describe( 'CI workflow', () => {
 	} );
 
 	test( 'passes the licence only to the steps that check it or download ACF Pro', () => {
+		expect( JSON.stringify( workflow.env ?? {} ), 'workflow' ).not.toContain( 'secrets.' );
 		for ( const [ name, job ] of Object.entries( jobs ) ) {
 			expect( JSON.stringify( job.env ?? {} ), name ).not.toContain( 'secrets.' );
 			for ( const step of job.steps ) {
