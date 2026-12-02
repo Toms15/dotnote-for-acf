@@ -1,121 +1,149 @@
+![Hotspot Field for ACF](.wordpress-org/banner-1544x500.png)
+
 # Hotspot Field for ACF
 
-An [Advanced Custom Fields](https://www.advancedcustomfields.com/) field type that lets editors mark points of interest (Hotspots) on an image, and lets visitors open each Hotspot to read about it.
+[![CI](https://github.com/Toms15/hotspot-field-for-acf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Toms15/hotspot-field-for-acf/actions/workflows/ci.yml)
+[![Licence: GPLv2 or later](https://img.shields.io/badge/licence-GPLv2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
+![WordPress 6.8+](https://img.shields.io/badge/WordPress-6.8%2B-21759b.svg)
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4.svg)
+![ACF 6.6+](https://img.shields.io/badge/ACF-6.6%2B-00a0d2.svg)
+<!-- WordPress.org: add the plugin page link and its badges (version, active installs, rating) here once the plugin is approved (#13). -->
 
-Requires WordPress 6.8+, PHP 8.3+ and ACF (or ACF Pro) 6.6+. Domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md).
+An [Advanced Custom Fields](https://www.advancedcustomfields.com/) field type that lets editors mark points of interest (**Hotspots**) on an image, and lets visitors open each one to read about it. Use it to mark products in a room, parts of a machine or places on a map: editors click on the image to add a Hotspot with a Label and an optional Description, and visitors see one marker per Hotspot that opens a **Popover**.
 
-## Development
+## Features
 
-### Requirements
+- A **Hotspot** field type for any field group, repeater row or ACF block, placed on the image of a **Linked Image Field** (an ACF image field returning an ID, an array or a URL).
+- Positions stored in percentages of the image's width and height, so Hotspots stay in place at any image size.
+- Works in the classic and the block editor; Hotspots can be dragged, moved with the arrow keys, reordered and removed.
+- Accessible: every marker is a button named by its Label, and the editor is fully usable with the keyboard and a screen reader.
+- Frontend output through a shortcode or two PHP functions, all producing the same markup.
+- Minimal CSS, themeable with CSS custom properties, and a cancelable `hotspotfield:open` DOM event to replace or extend the Popover.
+- CSS and JavaScript load only on pages where a Hotspot Field is rendered.
 
-- Docker
-- Node.js 22 and npm
-- PHP 8.3+ and Composer (for PHPCS and the PHPUnit dependencies)
-- An ACF Pro licence key in a git-ignored `.env` file at the repository root:
+## Screenshots
 
-  ```
-  ACF_PRO_LICENSE=your-licence-key
-  ```
+![Placing Hotspots in the editor](.wordpress-org/screenshot-1.png)
 
-  The key is only read by `scripts/install-acf-pro.mjs` and is never printed. In CI it comes from the `ACF_PRO_LICENSE` repository secret.
+Placing Hotspots in the editor: each Hotspot is a marker on the linked image and a row with its Label and Description.
 
-### Setup
+![A visitor opens a Hotspot](.wordpress-org/screenshot-2.png)
 
-```sh
-composer install
-npm install
-npx playwright install chromium
+A visitor opens a Hotspot: its Popover shows the Label and Description next to the marker.
+
+![The Hotspot Field's settings](.wordpress-org/screenshot-3.png)
+
+The Hotspot Field's settings in a field group: the Linked Image Field is chosen by field name.
+
+## Requirements
+
+- WordPress 6.8 or later
+- PHP 8.3 or later
+- Advanced Custom Fields (or ACF Pro) 6.6 or later. Repeaters and ACF blocks are ACF Pro features; regular field groups work with the free ACF.
+- Visitors need a browser that supports the Popover API (all current major browsers).
+
+Without a compatible ACF version the plugin does nothing except show an admin notice.
+
+## Installation
+
+<!-- WordPress.org: once the plugin is approved (#13), make "Plugins > Add New Plugin, search for Hotspot Field for ACF" the first installation option. -->
+
+1. Install and activate Advanced Custom Fields (or ACF Pro) 6.6 or later.
+2. Get the plugin zip: download `hotspot-field-for-acf.zip` from the [GitHub releases](https://github.com/Toms15/hotspot-field-for-acf/releases) once one is published, or build it from a clone with `npm install && npm run zip` (it lands in `build/hotspot-field-for-acf.zip`).
+3. Upload it on the Plugins > Add New Plugin > Upload Plugin screen and activate it.
+
+The plugin is awaiting approval on WordPress.org; once listed, it can be installed from the Plugins screen directly.
+
+## Quick start
+
+This is a short tour; [`readme.txt`](readme.txt) is the full reference (every option, the stored value and the FAQ). The examples use an image field named `photo` and a Hotspot Field named `hotspots` linked to it.
+
+### Set up the field
+
+In a field group, add an **Image** field named `photo` and a field of type **Hotspot** named `hotspots`, and enter `photo` as the Hotspot Field's **Linked Image Field**. Edit a post using that field group, choose an image, then click on it to add Hotspots.
+
+### Shortcode
+
+```
+[hotspot_field name="hotspots"]
+[hotspot_field name="hotspots" post_id="42" size="full"]
 ```
 
-### Environment
+`post_id` defaults to the current post and `size` (any registered image size) to `large`. Nothing is shown for posts visitors may not see.
 
-The environment is [`wp-env`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/) (see `.wp-env.json`): WordPress, PHP 8.3, ACF Pro and Plugin Check, with this plugin mapped to `wp-content/plugins/hotspot-field-for-acf` and activated. It also activates the test-only plugin in `tests/fixtures/hotspot-test-blocks`, which registers two ACF blocks holding a Hotspot Field (one per ACF block version, 2 and 3) for the Playwright suite; PHPUnit loads the same blocks.
+### `hotspot_field_render()`
 
-| Command | What it does |
-| --- | --- |
-| `npm run env:start` | Downloads ACF Pro into `.wp-env-plugins/` (first run only) and starts WordPress |
-| `npm run env:stop` | Stops the environment |
-| `npm run env:destroy` | Removes the environment's containers and data |
+Renders a field of the post's field groups, or of the current row inside a `have_rows()` loop. It returns the markup, so echo it:
 
-wp-env mounts the whole repository as the plugin directory, so the dev-only `.htaccess` makes Apache refuse every path that starts with a dot (`.env`, `.git`, `.wp-env-plugins`, …); `tests/e2e/dev-environment.spec.ts` checks this. The file is left out of the distributable plugin.
-
-The development site is at <http://localhost:8888> (user `admin`, password `password`). PHPUnit runs on the separate tests site (port 8889). Set `WP_ENV_PHP_VERSION=8.4` (for example) before `npm run env:start` to use another PHP version.
-
-### Checks
-
-| Command | What it runs |
-| --- | --- |
-| `npm run lint:php` | PHPCS with WordPress Coding Standards and PHPCompatibilityWP (`composer lint:fix` fixes what it can) |
-| `npm run plugin-check` | Builds `build/hotspot-field-for-acf` (git-tracked files minus `.distignore`) and runs WordPress Plugin Check on it; fails on any error or warning |
-| `npm run test:php` | PHPUnit inside the wp-env tests container, in three runs: `default` (ACF Pro active), `without-acf` and `old-acf` (ACF reporting 6.5.3) |
-| `npm run test:e2e` | Playwright (`tests/e2e`) against the development site |
-| `npm test` | All of the above |
-
-The environment must be running for everything except `lint:php`.
-
-### Release files
-
-| Command | What it does |
-| --- | --- |
-| `npm run build` | Copies the distributable plugin to `build/hotspot-field-for-acf`: git-tracked files minus `.distignore` |
-| `npm run zip` | The same, plus `build/hotspot-field-for-acf.zip`, ready to upload on a site's Plugins > Add New Plugin screen |
-| `npm run screenshots` | Regenerates the WordPress.org screenshots in `.wordpress-org/` with Playwright (needs the environment) |
-
-`.wordpress-org/` holds the files for the plugin's WordPress.org page (`screenshot-<n>.png`, one per caption in `readme.txt`'s Screenshots section); it is left out of the plugin. A plain `npm run test:e2e` takes the same screenshots into `test-results/wordpress-org/` and leaves the committed ones alone; commit the output of `npm run screenshots` after changing the editor or the frontend.
-
-The readme's `Contributors` names the WordPress.org account that owns the plugin, and the plugin's `Author` and `Author URI` (`hotspot-field-for-acf.php`) its author; `tests/e2e/release.spec.ts` checks them, and that no `*_PLACEHOLDER` or `.invalid` value is left in the distributable plugin.
-
-GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) fail on purpose: the ACF Pro licence job reports an error and the jobs that need ACF Pro are skipped, so such a pull request never shows a green check that tested nothing. To test one, a maintainer pushes its commits to a branch of this repository and runs CI there. `tests/e2e/ci-workflow.spec.ts` checks this policy.
-
-### Releasing to WordPress.org
-
-`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/hotspot-field-for-acf`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/`. Nothing else triggers a deploy.
-
-`scripts/wporg-wizard.sh` walks the owner through the manual steps: `bash scripts/wporg-wizard.sh submit` builds the zip and guides the submission for review; once WordPress.org has approved the plugin, `bash scripts/wporg-wizard.sh release` sets up the environment below with its tag rule and SVN secrets, runs a dry run, pushes the version tag and follows the deploy. It writes nothing to `.env` and asks before every step that changes GitHub or WordPress.org. If the deploy fails (a rejected SVN login, say), fix the cause and run `release` again: it lets you replace the SVN secrets, sees that the tag is already on origin, and offers to re-run the failed deploy instead of pushing again.
-
-It needs the credentials of the WordPress.org account that has commit access to the plugin, as two secrets of a GitHub Environment named `wordpress-org` that only version tags can deploy to. To set it up (Settings > Environments > New environment):
-
-1. Name it `wordpress-org`.
-2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add one rule of type **Tag** with the pattern `*.*.*`, the shape of a release tag (no branch rules).
-3. Under **Environment secrets**, add:
-
-   | Secret | Value |
-   | --- | --- |
-   | `SVN_USERNAME` | The WordPress.org username |
-   | `SVN_PASSWORD` | Its SVN password (WordPress.org profile > Account & Security > SVN credentials) |
-
-Don't store them as repository secrets as well: those would be readable by a workflow on any branch.
-
-A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `scripts/wporg-svn.sh` passes the password to `svn` on stdin and prints neither.
-
-To release:
-
-1. Bump the version in `hotspot-field-for-acf.php` (the `Version` header and the `VERSION` constant) and the `Stable tag` in `readme.txt`, and add the version to the readme's Changelog and Upgrade Notice.
-2. Merge that to `main` and wait for CI to pass.
-3. Tag that commit with the bare version (no `v`) and push the tag:
-
-   ```sh
-   git tag 1.0.1
-   git push origin 1.0.1
-   ```
-
-   Push one release tag at a time and let its run finish: GitHub keeps only one run waiting behind a running deploy, so a third tag pushed meanwhile cancels the waiting one. Re-run any deploy that shows as cancelled. Dry runs queue separately and never displace a release.
-
-The workflow first checks that the tagged commit is on `main` (`scripts/require-on-main.sh`), then checks the tag against the plugin's `Version` header, `VERSION` constant and readme `Stable tag`, inside the built zip, and fails naming each one that differs. It also fails if `tags/<version>/` already exists on WordPress.org, so a pushed tag never overwrites a release. To check a version locally:
-
-```sh
-node scripts/release-check.mjs 1.0.1
+```php
+<?php echo hotspot_field_render( 'hotspots' ); ?>
+<?php echo hotspot_field_render( 'hotspots', 42, 'medium_large' ); ?>
 ```
 
-**Dry run.** Running the workflow by hand (Actions > Deploy to WordPress.org > Run workflow, optionally with a version; it defaults to the plugin's `Version` header) does everything but the commit: builds the zip, checks the version, checks out the SVN repository, stages trunk, the tag and assets, and prints the changes a commit would send and the files of `tags/<version>/` and `assets/`. It never gets the SVN secrets. Until WordPress.org has approved the plugin and created its repository, it prepares against an empty local repository instead (with a warning). The same steps run locally, against the real repository or any other:
+### Repeaters
 
-```sh
-npm run zip
-bash scripts/wporg-svn.sh prepare build/hotspot-field-for-acf.zip https://plugins.svn.wordpress.org/hotspot-field-for-acf 1.0.1 /tmp/wporg-svn
+`hotspot_field_render_hotspots()` renders a list of Hotspots on an image given as an ID, an ACF image array or a URL. In a repeater named `rooms` whose rows have their own `photo` and `hotspots`:
+
+```php
+<?php
+if ( have_rows( 'rooms' ) ) {
+    while ( have_rows( 'rooms' ) ) {
+        the_row();
+        echo hotspot_field_render_hotspots(
+            get_sub_field( 'hotspots' ) ?: array(),
+            get_sub_field( 'photo' ) ?: 0,
+            'large'
+        );
+    }
+}
 ```
 
-`tests/e2e/deploy.spec.ts` runs the version check and a full release (prepare and commit) against a local SVN repository, checks `scripts/require-on-main.sh` against a local Git repository, and checks the workflow's triggers, environment, secrets and build step. It needs Subversion (`svn`, `svnadmin`); without it the SVN tests are skipped locally (CI installs it).
+### ACF blocks
+
+In the render template of an ACF block whose fields include `photo` and `hotspots`:
+
+```php
+<?php
+echo hotspot_field_render_hotspots(
+    get_field( 'hotspots' ) ?: array(),
+    get_field( 'photo' ) ?: 0
+);
+```
+
+`hotspot_field_render( 'hotspots' )` works in a block template too.
+
+### Theming
+
+Set the `--hotspot-field-*` custom properties on `:root`, on `.hotspot-field` or on any ancestor:
+
+```css
+.hotspot-field {
+    --hotspot-field-marker-color: #2271b1;
+    --hotspot-field-marker-size: 2rem;
+    --hotspot-field-popover-radius: 0;
+}
+```
+
+The marker, focus ring and Popover each have their own properties; `readme.txt` lists all of them with their defaults.
+
+### The `hotspotfield:open` event
+
+Before a Popover opens, its marker button dispatches a bubbling, cancelable `hotspotfield:open` event, with the Hotspot in `event.detail.hotspot` (`x`, `y`, `label`, `description`) and the button in `event.detail.button`. Call `preventDefault()` to keep the built-in Popover closed and show your own UI:
+
+```js
+document.addEventListener( 'hotspotfield:open', function ( event ) {
+    event.preventDefault();
+    var name = event.detail.button.textContent.trim();
+    showMyDialog( name, event.detail.hotspot.description );
+} );
+```
+
+## Contributing
+
+Issues and pull requests are welcome on [GitHub](https://github.com/Toms15/hotspot-field-for-acf/issues). [`docs/development.md`](docs/development.md) explains how to set up the environment, run the checks and release; domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md).
+
+CI needs the maintainer's ACF Pro licence, which pull requests from forks don't get, so their CI run fails on purpose. A maintainer then pushes the commits to a branch of this repository and runs CI there.
 
 ## Licence
 
-GPLv2 or later.
+GPLv2 or later. See <https://www.gnu.org/licenses/gpl-2.0.html>.
