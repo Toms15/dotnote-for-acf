@@ -6,7 +6,7 @@ An ACF field type that lets an editor mark points of interest on an image, and l
 
 **Dotnote**:
 The product name, used as the prefix of every global identifier (`dotnote-for-acf`, `dotnote_`, `--dotnote-`, `dotnote:`); never a term for anything inside the domain.
-_Avoid_: Dotnote for ACF (the old name)
+_Avoid_: Hotspot Field for ACF (the old name)
 
 **Hotspot Field**:
 The ACF field type this plugin adds; one Hotspot Field holds an ordered list of Hotspots placed on one Linked Image Field.

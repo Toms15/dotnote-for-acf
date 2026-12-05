@@ -51,12 +51,16 @@ class HotspotFieldTypeTest extends WP_UnitTestCase {
 
 	/**
 	 * The shortcode, the PHP functions and the field type name carry the
-	 * dotnote prefix (ADR 0002); the unprefixed field type name is free.
+	 * dotnote prefix (ADR 0002); the pre-rename names are gone.
 	 */
 	public function test_public_api_uses_the_dotnote_prefix_only(): void {
 		$this->assertTrue( shortcode_exists( 'dotnote' ) );
 		$this->assertTrue( function_exists( 'dotnote_render' ) );
 		$this->assertTrue( function_exists( 'dotnote_render_hotspots' ) );
+
+		$this->assertFalse( shortcode_exists( 'hotspot_field' ) );
+		$this->assertFalse( function_exists( 'hotspot_field_render' ) );
+		$this->assertFalse( function_exists( 'hotspot_field_render_hotspots' ) );
 		$this->assertNull( acf_get_field_type( 'hotspot' ) );
 	}
 }
