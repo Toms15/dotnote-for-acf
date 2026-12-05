@@ -20,13 +20,13 @@ test.describe( 'First Hotspot in a field group', () => {
 				'title'    => 'Hotspot e2e ${ suffix }',
 				'fields'   => array(
 					array( 'key' => '${ imageFieldKey }', 'label' => 'Photo', 'name' => 'photo', 'type' => 'image', 'return_format' => 'id' ),
-					array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'hotspot', 'linked_image_field' => 'photo' ),
+					array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'photo' ),
 				),
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			) )['ID'];
 		` );
 
-		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
+		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
 		postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', '--post_author=1', `--post_title=Hotspot e2e ${ suffix }`, '--porcelain' ) );
 		wpEval( `$result = update_field( '${ imageFieldKey }', ${ imageId }, ${ postId } );` );
 		pageId = Number(
@@ -36,7 +36,7 @@ test.describe( 'First Hotspot in a field group', () => {
 				'--post_type=page',
 				'--post_status=publish',
 				`--post_title=Hotspot render e2e ${ suffix }`,
-				`--post_content=[hotspot_field name="hotspots" post_id="${ postId }"]`,
+				`--post_content=[dotnote name="hotspots" post_id="${ postId }"]`,
 				'--porcelain'
 			)
 		);
@@ -56,7 +56,7 @@ test.describe( 'First Hotspot in a field group', () => {
 	test( 'an editor adds Hotspots on the image, saves, and visitors see them', async ( { page } ) => {
 		await openEditor( page, postId );
 
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		const image = await loadedImage( field );
 
 		// First Hotspot: click at 25% / 50% of the image.
@@ -108,7 +108,7 @@ test.describe( 'First Hotspot in a field group', () => {
 		// The frontend renders the image with one button per Hotspot, in order,
 		// at the saved positions.
 		await page.goto( `/?page_id=${ pageId }` );
-		const rendered = page.locator( '.hotspot-field' );
+		const rendered = page.locator( '.dotnote' );
 		const renderedImage = rendered.getByRole( 'img', { name: 'A living room' } );
 		await expect( renderedImage ).toBeVisible();
 		const buttons = rendered.getByRole( 'button' );

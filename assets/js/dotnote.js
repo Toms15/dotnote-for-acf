@@ -1,11 +1,11 @@
 /**
- * Hotspot Field for ACF: frontend behaviour.
+ * Dotnote for ACF: frontend behaviour.
  *
  * Each Hotspot button opens its Popover through the native Popover API
  * (`popovertarget` + `popover="auto"`), which already provides Escape, light
  * dismiss, one open Popover at a time and the expanded state. This script
  * only:
- * - dispatches a bubbling, cancelable `hotspotfield:open` event on the button
+ * - dispatches a bubbling, cancelable `dotnote:open` event on the button
  *   before its Popover opens (`preventDefault()` keeps it closed);
  * - places the open Popover next to its button, inside the viewport while
  *   the button is in view, and keeps it with the button when it scrolls out;
@@ -15,8 +15,8 @@
 ( function () {
 	'use strict';
 
-	var BUTTON = '.hotspot-field__hotspot';
-	var POPOVER = '.hotspot-field__popover';
+	var BUTTON = '.dotnote__hotspot';
+	var POPOVER = '.dotnote__popover';
 
 	/** Space between the button and its Popover, and the viewport edges, in px. */
 	var GAP = 8;
@@ -167,7 +167,7 @@
 				return;
 			}
 
-			var opening = new CustomEvent( 'hotspotfield:open', {
+			var opening = new CustomEvent( 'dotnote:open', {
 				bubbles: true,
 				cancelable: true,
 				detail: { hotspot: hotspotOf( button ), button: button },

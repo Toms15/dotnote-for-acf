@@ -41,7 +41,7 @@
 			noImage: 'No image chosen yet. Choose an image in the “%s” field to place Hotspots on it.',
 			notFound: 'Linked Image Field not found. Ask the site builder to check which image field this Hotspot Field is linked to.',
 		},
-		window.hotspotFieldEditor || {}
+		window.dotnoteEditor || {}
 	);
 
 	let uniqueId = 0;
@@ -152,14 +152,14 @@
 	const LARGE_STEP = 5;
 
 	const HotspotField = acf.Field.extend( {
-		type: 'hotspot',
+		type: 'dotnote_hotspot',
 
 		$control() {
-			return this.$( '.hotspot-field-editor' );
+			return this.$( '.dotnote-editor' );
 		},
 
 		$input() {
-			return this.$( '.hotspot-field-editor__value' );
+			return this.$( '.dotnote-editor__value' );
 		},
 
 		initialize() {
@@ -175,28 +175,28 @@
 			// per Hotspot, not per row, so a row's message follows its Hotspot
 			// when the list is reordered or a Hotspot is removed.
 			this.missingLabel = new WeakSet();
-			this.canvas = control.querySelector( '.hotspot-field-editor__canvas' );
-			this.list = control.querySelector( '.hotspot-field-editor__list' );
-			this.instructions = control.querySelector( '.hotspot-field-editor__instructions' );
-			this.instructions.id = `hotspot-field-editor-${ ++uniqueId }-instructions`;
+			this.canvas = control.querySelector( '.dotnote-editor__canvas' );
+			this.list = control.querySelector( '.dotnote-editor__list' );
+			this.instructions = control.querySelector( '.dotnote-editor__instructions' );
+			this.instructions.id = `dotnote-editor-${ ++uniqueId }-instructions`;
 			// Focus lands here when the last Hotspot is removed.
 			this.instructions.tabIndex = -1;
 
 			// Announces moves, reorders and removals to screen readers.
-			this.status = element( 'p', { className: 'hotspot-field-editor__status screen-reader-text' } );
+			this.status = element( 'p', { className: 'dotnote-editor__status screen-reader-text' } );
 			this.status.setAttribute( 'role', 'status' );
 			this.status.setAttribute( 'aria-live', 'polite' );
 			this.statusTimer = 0;
 			// A duplicated repeater row brings a copy of the original's.
-			control.querySelectorAll( '.hotspot-field-editor__status' ).forEach( ( node ) => node.remove() );
+			control.querySelectorAll( '.dotnote-editor__status' ).forEach( ( node ) => node.remove() );
 			control.append( this.status );
 
 			// Says why there is no image to place Hotspots on.
-			this.message = control.querySelector( '.hotspot-field-editor__message' );
+			this.message = control.querySelector( '.dotnote-editor__message' );
 			this.imageRequest = 0;
 
-			this.image = element( 'img', { className: 'hotspot-field-editor__image', alt: strings.imageAlt, draggable: false } );
-			this.markers = element( 'div', { className: 'hotspot-field-editor__markers' } );
+			this.image = element( 'img', { className: 'dotnote-editor__image', alt: strings.imageAlt, draggable: false } );
+			this.markers = element( 'div', { className: 'dotnote-editor__markers' } );
 			this.canvas.replaceChildren( this.image, this.markers );
 			this.image.addEventListener( 'click', ( event ) => this.onImageClick( event ) );
 
@@ -359,7 +359,7 @@
 			this.renderHotspots();
 			this.save();
 
-			this.rowAt( this.selected )?.querySelector( '.hotspot-field-editor__label' )?.focus();
+			this.rowAt( this.selected )?.querySelector( '.dotnote-editor__label' )?.focus();
 		},
 
 		/**
@@ -704,14 +704,14 @@
 				return;
 			}
 
-			if ( event.target.classList.contains( 'hotspot-field-editor__label' ) ) {
+			if ( event.target.classList.contains( 'dotnote-editor__label' ) ) {
 				hotspot.label = event.target.value;
 				this.nameControls( index );
 				if ( hotspot.label.trim() ) {
 					this.missingLabel.delete( hotspot );
 				}
 				this.renderRowError( this.rowAt( index ) );
-			} else if ( event.target.classList.contains( 'hotspot-field-editor__description' ) ) {
+			} else if ( event.target.classList.contains( 'dotnote-editor__description' ) ) {
 				hotspot.description = event.target.value;
 			}
 			this.save();
@@ -735,7 +735,7 @@
 					this.missingLabel.add( hotspot );
 				}
 			} );
-			this.list.querySelectorAll( '.hotspot-field-editor__row' ).forEach( ( row ) => this.renderRowError( row ) );
+			this.list.querySelectorAll( '.dotnote-editor__row' ).forEach( ( row ) => this.renderRowError( row ) );
 		},
 
 		/**
@@ -745,8 +745,8 @@
 		 */
 		renderRowError( row ) {
 			const hotspot = this.hotspots[ Number( row.dataset.index ) ];
-			const label = row.querySelector( '.hotspot-field-editor__label' );
-			const error = row.querySelector( '.hotspot-field-editor__row-error' );
+			const label = row.querySelector( '.dotnote-editor__label' );
+			const error = row.querySelector( '.dotnote-editor__row-error' );
 			const invalid = Boolean( hotspot && this.missingLabel.has( hotspot ) );
 
 			row.classList.toggle( 'has-error', invalid );
@@ -814,7 +814,7 @@
 				...this.hotspots.map( ( hotspot, index ) => {
 					const marker = element( 'button', {
 						type: 'button',
-						className: 'hotspot-field-editor__marker',
+						className: 'dotnote-editor__marker',
 						textContent: String( index + 1 ),
 					} );
 					marker.dataset.index = String( index );
@@ -827,29 +827,29 @@
 
 			this.list.replaceChildren(
 				...this.hotspots.map( ( hotspot, index ) => {
-					const id = `hotspot-field-editor-${ ++uniqueId }`;
-					const row = element( 'li', { className: 'hotspot-field-editor__row' } );
+					const id = `dotnote-editor-${ ++uniqueId }`;
+					const row = element( 'li', { className: 'dotnote-editor__row' } );
 					row.dataset.index = String( index );
 
 					const heading = element( 'span', {
-						className: 'hotspot-field-editor__row-title',
+						className: 'dotnote-editor__row-title',
 						textContent: format( strings.hotspot, String( index + 1 ) ),
 					} );
 
 					const label = element( 'input', {
 						type: 'text',
 						id: `${ id }-label`,
-						className: 'hotspot-field-editor__label',
+						className: 'dotnote-editor__label',
 						value: hotspot.label,
 					} );
 					const error = element( 'p', {
 						id: `${ id }-error`,
-						className: 'hotspot-field-editor__row-error',
+						className: 'dotnote-editor__row-error',
 						textContent: strings.missingLabel,
 					} );
 					const description = element( 'textarea', {
 						id: `${ id }-description`,
-						className: 'hotspot-field-editor__description',
+						className: 'dotnote-editor__description',
 						rows: 3,
 						value: hotspot.description,
 					} );
@@ -859,7 +859,7 @@
 						node.dataset.action = action;
 						return node;
 					};
-					const actions = element( 'div', { className: 'hotspot-field-editor__row-actions' } );
+					const actions = element( 'div', { className: 'dotnote-editor__row-actions' } );
 					actions.append(
 						button( 'up', strings.up, index === 0 ),
 						button( 'down', strings.down, index === last ),

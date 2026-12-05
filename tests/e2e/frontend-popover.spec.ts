@@ -28,13 +28,13 @@ test.beforeAll( () => {
 			'title'    => 'Hotspot popover e2e ${ suffix }',
 			'fields'   => array(
 				array( 'key' => '${ imageFieldKey }', 'label' => 'Photo', 'name' => 'popover_photo', 'type' => 'image', 'return_format' => 'id' ),
-				array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'popover_hotspots', 'type' => 'hotspot', 'linked_image_field' => 'popover_photo' ),
+				array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'popover_hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'popover_photo' ),
 			),
 			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 		) )['ID'];
 	` );
 
-	imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
+	imageId = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
 	postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', '--post_author=1', `--post_title=Hotspot popover e2e ${ suffix }`, '--porcelain' ) );
 	wpEval( `
 		update_field( '${ imageFieldKey }', ${ imageId }, ${ postId } );
@@ -47,7 +47,7 @@ test.beforeAll( () => {
 			'--post_type=page',
 			'--post_status=publish',
 			`--post_title=Hotspot popover e2e ${ suffix }`,
-			`--post_content=[hotspot_field name="popover_hotspots" post_id="${ postId }"]`,
+			`--post_content=[dotnote name="popover_hotspots" post_id="${ postId }"]`,
 			'--porcelain'
 		)
 	);
@@ -58,7 +58,7 @@ test.beforeAll( () => {
 			'--post_type=page',
 			'--post_status=publish',
 			`--post_title=Hotspots twice e2e ${ suffix }`,
-			`--post_content=[hotspot_field name="popover_hotspots" post_id="${ postId }"]\n\n[hotspot_field name="popover_hotspots" post_id="${ postId }"]`,
+			`--post_content=[dotnote name="popover_hotspots" post_id="${ postId }"]\n\n[dotnote name="popover_hotspots" post_id="${ postId }"]`,
 			'--porcelain'
 		)
 	);
@@ -87,8 +87,8 @@ test.describe( 'Frontend Popover', () => {
 		await expect( popover ).toBeHidden();
 		await button.click();
 		await expect( popover ).toBeVisible();
-		await expect( popover.locator( '.hotspot-field__popover-label' ) ).toHaveText( 'Lamp' );
-		expect( await popover.locator( '.hotspot-field__popover-description' ).innerText() ).toBe( 'A brass lamp.\nSecond line.' );
+		await expect( popover.locator( '.dotnote__popover-label' ) ).toHaveText( 'Lamp' );
+		expect( await popover.locator( '.dotnote__popover-description' ).innerText() ).toBe( 'A brass lamp.\nSecond line.' );
 
 		await button.click();
 		await expect( popover ).toBeHidden();
@@ -114,7 +114,7 @@ test.describe( 'Frontend Popover', () => {
 
 		await button.click();
 		await expect( popover ).toBeVisible();
-		const image = page.locator( '.hotspot-field' ).getByRole( 'img', { name: 'A living room' } );
+		const image = page.locator( '.dotnote' ).getByRole( 'img', { name: 'A living room' } );
 		await clickAt( image, 0.25, 0.25 );
 		await expect( popover ).toBeHidden();
 
@@ -134,7 +134,7 @@ test.describe( 'Frontend Popover', () => {
 		await rug.button.click();
 		await expect( rug.popover ).toBeVisible();
 		await expect( lamp.popover ).toBeHidden();
-		await expect( page.locator( '.hotspot-field__popover:popover-open' ) ).toHaveCount( 1 );
+		await expect( page.locator( '.dotnote__popover:popover-open' ) ).toHaveCount( 1 );
 
 		await lamp.button.focus();
 		await page.keyboard.press( 'Enter' );
@@ -144,7 +144,7 @@ test.describe( 'Frontend Popover', () => {
 
 	test( 'Tab follows the editor-defined order and buttons expose their expanded state', async ( { page } ) => {
 		await openPage( page, 'Lamp' );
-		const buttons = page.locator( '.hotspot-field' ).getByRole( 'button' );
+		const buttons = page.locator( '.dotnote' ).getByRole( 'button' );
 
 		await expect( buttons ).toHaveCount( 3 );
 		for ( const [ index, { label } ] of hotspots.entries() ) {
@@ -169,12 +169,12 @@ test.describe( 'Frontend Popover', () => {
 		expect( await accessibleExpanded( page, buttons.nth( 1 ) ) ).toBe( false );
 	} );
 
-	test( 'hotspotfield:open carries the Hotspot and the button before the Popover opens', async ( { page } ) => {
+	test( 'dotnote:open carries the Hotspot and the button before the Popover opens', async ( { page } ) => {
 		const { button, popover } = await openPage( page, 'Window' );
 
 		await page.evaluate( () => {
 			( window as any ).hotspotEvents = [];
-			document.addEventListener( 'hotspotfield:open', ( event ) => {
+			document.addEventListener( 'dotnote:open', ( event ) => {
 				const { detail } = event as CustomEvent;
 				( window as any ).hotspotEvents.push( {
 					hotspot: detail.hotspot,
@@ -207,19 +207,19 @@ test.describe( 'Frontend Popover', () => {
 		expect( await page.evaluate( () => ( window as any ).hotspotEvents.length ) ).toBe( 1 );
 	} );
 
-	test( 'cancelling hotspotfield:open keeps the Popover closed', async ( { page } ) => {
+	test( 'cancelling dotnote:open keeps the Popover closed', async ( { page } ) => {
 		const lamp = await openPage( page, 'Lamp' );
 		const rug = hotspot( page, 'Rug' );
 
 		await page.evaluate( () => {
-			document.addEventListener( 'hotspotfield:open', ( event ) => {
+			document.addEventListener( 'dotnote:open', ( event ) => {
 				if ( 'Lamp' === ( event as CustomEvent ).detail.hotspot.label ) {
 					event.preventDefault();
 				}
 			} );
 		} );
 
-		const open = page.locator( '.hotspot-field__popover:popover-open' );
+		const open = page.locator( '.dotnote__popover:popover-open' );
 
 		await lamp.button.click();
 		await expect( open ).toHaveCount( 0 );
@@ -312,7 +312,7 @@ test.describe( 'Frontend Popover', () => {
 				return { scale: new DOMMatrix( style.transform ).a, color: style.backgroundColor };
 			} );
 
-		await page.addStyleTag( { content: ':root { --hotspot-field-marker-color: rgb(0, 128, 0); }' } );
+		await page.addStyleTag( { content: ':root { --dotnote-marker-color: rgb(0, 128, 0); }' } );
 		await page.mouse.move( 0, 0 );
 		await expect.poll( marker ).toEqual( { scale: 1, color: 'rgb(0, 128, 0)' } );
 
@@ -320,7 +320,7 @@ test.describe( 'Frontend Popover', () => {
 		await expect.poll( async () => ( await marker() ).scale ).toBeGreaterThan( 1 );
 		expect( ( await marker() ).color ).toBe( 'rgb(0, 128, 0)' );
 
-		await page.addStyleTag( { content: ':root { --hotspot-field-marker-hover-scale: 1.5; }' } );
+		await page.addStyleTag( { content: ':root { --dotnote-marker-hover-scale: 1.5; }' } );
 		await expect.poll( marker ).toEqual( { scale: 1.5, color: 'rgb(0, 128, 0)' } );
 
 		await page.mouse.move( 0, 0 );
@@ -336,11 +336,11 @@ test.describe( 'Frontend Popover', () => {
 
 		await page.addStyleTag( {
 			content: `:root {
-				--hotspot-field-marker-size: 60px;
-				--hotspot-field-marker-color: rgb(0, 128, 0);
-				--hotspot-field-focus-ring-color: rgb(255, 0, 255);
-				--hotspot-field-popover-background: rgb(10, 20, 30);
-				--hotspot-field-popover-color: rgb(250, 240, 230);
+				--dotnote-marker-size: 60px;
+				--dotnote-marker-color: rgb(0, 128, 0);
+				--dotnote-focus-ring-color: rgb(255, 0, 255);
+				--dotnote-popover-background: rgb(10, 20, 30);
+				--dotnote-popover-color: rgb(250, 240, 230);
 			}`,
 		} );
 
@@ -361,17 +361,17 @@ test.describe( 'Frontend Popover', () => {
 
 	test( 'the same Hotspots rendered twice on a page open their own Popovers', async ( { page } ) => {
 		await page.goto( `/?page_id=${ twicePageId }` );
-		const fields = page.locator( '.hotspot-field' );
+		const fields = page.locator( '.dotnote' );
 		await expect( fields ).toHaveCount( 2 );
 		await expectUniqueIdsAndOwnPopovers( page );
 
 		for ( const index of [ 1, 0 ] ) {
 			const button = fields.nth( index ).getByRole( 'button', { name: 'Lamp', exact: true } );
-			const popover = fields.nth( index ).locator( '.hotspot-field__popover' ).first();
+			const popover = fields.nth( index ).locator( '.dotnote__popover' ).first();
 
 			await button.click();
 			await expect( popover ).toBeVisible();
-			await expect( page.locator( '.hotspot-field__popover:popover-open' ) ).toHaveCount( 1 );
+			await expect( page.locator( '.dotnote__popover:popover-open' ) ).toHaveCount( 1 );
 			await expectInsideViewportNear( page, popover, button );
 			await page.keyboard.press( 'Escape' );
 			await expect( popover ).toBeHidden();
@@ -381,12 +381,12 @@ test.describe( 'Frontend Popover', () => {
 	test( 'frontend assets load only on pages with a Hotspot Field', async ( { page } ) => {
 		await page.goto( `/?page_id=${ plainPageId }` );
 		await expect( page.getByText( 'Just text.' ) ).toBeVisible();
-		await expect( page.locator( 'link#hotspot-field-for-acf-css' ) ).toHaveCount( 0 );
-		await expect( page.locator( 'script#hotspot-field-for-acf-js' ) ).toHaveCount( 0 );
+		await expect( page.locator( 'link#dotnote-for-acf-css' ) ).toHaveCount( 0 );
+		await expect( page.locator( 'script#dotnote-for-acf-js' ) ).toHaveCount( 0 );
 
 		await openPage( page, 'Lamp' );
-		await expect( page.locator( 'link#hotspot-field-for-acf-css' ) ).toHaveCount( 1 );
-		await expect( page.locator( 'script#hotspot-field-for-acf-js' ) ).toHaveCount( 1 );
+		await expect( page.locator( 'link#dotnote-for-acf-css' ) ).toHaveCount( 1 );
+		await expect( page.locator( 'script#dotnote-for-acf-js' ) ).toHaveCount( 1 );
 	} );
 } );
 
@@ -395,7 +395,7 @@ test.describe( 'Frontend Popover without JavaScript', () => {
 
 	test( 'each copy of Hotspots rendered twice opens its own Popovers', async ( { page } ) => {
 		await page.goto( `/?page_id=${ twicePageId }` );
-		const fields = page.locator( '.hotspot-field' );
+		const fields = page.locator( '.dotnote' );
 		await expect( fields ).toHaveCount( 2 );
 		await expectUniqueIdsAndOwnPopovers( page );
 
@@ -406,8 +406,8 @@ test.describe( 'Frontend Popover without JavaScript', () => {
 
 				await button.click();
 				await expect( popover ).toBeVisible();
-				await expect( popover.locator( '.hotspot-field__popover-label' ) ).toHaveText( label );
-				await expect( page.locator( '.hotspot-field__popover:popover-open' ) ).toHaveCount( 1 );
+				await expect( popover.locator( '.dotnote__popover-label' ) ).toHaveText( label );
+				await expect( page.locator( '.dotnote__popover:popover-open' ) ).toHaveCount( 1 );
 				await page.keyboard.press( 'Escape' );
 				await expect( popover ).toBeHidden();
 			}
@@ -423,7 +423,7 @@ test.describe( 'Frontend Popover on a touch screen', () => {
 
 		await button.tap();
 		await expect( popover ).toBeVisible();
-		await expect( popover.locator( '.hotspot-field__popover-label' ) ).toHaveText( 'Lamp' );
+		await expect( popover.locator( '.dotnote__popover-label' ) ).toHaveText( 'Lamp' );
 		await expectInsideViewportNear( page, popover, button );
 
 		await button.tap();
@@ -440,7 +440,7 @@ test.describe( 'Frontend Popover on a touch screen', () => {
  */
 async function openPage( page: Page, label: string ): Promise< { button: Locator; popover: Locator } > {
 	await page.goto( `/?page_id=${ pageId }` );
-	const image = page.locator( '.hotspot-field' ).getByRole( 'img', { name: 'A living room' } );
+	const image = page.locator( '.dotnote' ).getByRole( 'img', { name: 'A living room' } );
 	await expect( image ).toBeVisible();
 	await expect.poll( () => image.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
 
@@ -454,7 +454,7 @@ async function openPage( page: Page, label: string ): Promise< { button: Locator
  * @param label Label of the Hotspot.
  */
 function hotspot( page: Page, label: string ): { button: Locator; popover: Locator } {
-	const button = page.locator( '.hotspot-field' ).getByRole( 'button', { name: label, exact: true } );
+	const button = page.locator( '.dotnote' ).getByRole( 'button', { name: label, exact: true } );
 
 	return { button, popover: button.locator( 'xpath=following-sibling::*[1][@popover]' ) };
 }
@@ -522,7 +522,7 @@ async function expectInsideViewportNear( page: Page, popover: Locator, button: L
 async function expectUniqueIdsAndOwnPopovers( page: Page ): Promise< void > {
 	const { ids, buttons, ownPopovers } = await page.evaluate( () => {
 		const all = Array.from( document.querySelectorAll( '[id]' ), ( element ) => element.id );
-		const hotspotButtons = Array.from( document.querySelectorAll( '.hotspot-field__hotspot' ) );
+		const hotspotButtons = Array.from( document.querySelectorAll( '.dotnote__hotspot' ) );
 
 		return {
 			ids: all,

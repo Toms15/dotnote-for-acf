@@ -2,7 +2,7 @@
 /**
  * Tests for validating a Hotspot Field's content when content is saved.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**

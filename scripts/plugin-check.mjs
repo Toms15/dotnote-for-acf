@@ -21,8 +21,8 @@ const result = spawnSync(
 		'wp',
 		'plugin',
 		'check',
-		'/var/www/html/wp-content/plugins/hotspot-field-for-acf/build/hotspot-field-for-acf',
-		'--slug=hotspot-field-for-acf',
+		'/var/www/html/wp-content/plugins/dotnote-for-acf/build/dotnote-for-acf',
+		'--slug=dotnote-for-acf',
 		'--format=table',
 	],
 	{ cwd: root, encoding: 'utf8' }

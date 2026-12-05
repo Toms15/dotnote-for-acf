@@ -4,7 +4,7 @@ Read by the **reviewer** of every PR. Mechanical rules live in PHPCS, Plugin Che
 
 ## Render context
 
-Every public entry point (shortcode, `hotspot_field_render()`, `hotspot_field_render_hotspots()`, the field type's load/format paths) runs in a **render context**: which post or object supplies the data, which object the visibility check guards, and where on the page the output lands. Most blockers so far were context mix-ups.
+Every public entry point (shortcode, `dotnote_render()`, `dotnote_render_hotspots()`, the field type's load/format paths) runs in a **render context**: which post or object supplies the data, which object the visibility check guards, and where on the page the output lands. Most blockers so far were context mix-ups.
 
 - **One object, checked and read.** The object whose visibility/password is checked is the same object whose fields are read. Trace the ID from the attribute or argument through ACF's ID resolution (`acf_get_valid_post_id()`, `acf/validate_post_id`) to the read.
 - **Every context, explicitly.** For each new or changed entry point, confirm behaviour in: a normal published post; a preview (global post is the parent, ACF reads the latest revision); an open `have_rows()` loop on another post or on `option`; a password-protected or non-public target; a missing, zero or negative ID; the same Hotspot Field rendered twice on one page; inside an ACF block (block previews included).

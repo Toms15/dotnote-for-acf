@@ -18,7 +18,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-slug="hotspot-field-for-acf"
+slug="dotnote-for-acf"
 
 fail() {
 	echo "$1" >&2

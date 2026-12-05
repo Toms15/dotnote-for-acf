@@ -2,11 +2,11 @@
 /**
  * Tests for finding the Linked Image Field when rendering.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
- * The shortcode and hotspot_field_render() find the Linked Image Field at the
+ * The shortcode and dotnote_render() find the Linked Image Field at the
  * Hotspot Field's level first (the same field group, repeater row, flexible
  * content layout or group), then at enclosing levels, and accept its image
  * whatever the image field returns.
@@ -73,8 +73,8 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		$this->register_field_group( $return_format );
 		$post_id = $this->create_post();
 
-		$this->assertRendersImage( $this->cover_id, hotspot_field_render( 'house_hotspots', $post_id ) );
-		$this->assertRendersImage( $this->cover_id, do_shortcode( sprintf( '[hotspot_field name="house_hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertRendersImage( $this->cover_id, dotnote_render( 'house_hotspots', $post_id ) );
+		$this->assertRendersImage( $this->cover_id, do_shortcode( sprintf( '[dotnote name="house_hotspots" post_id="%d"]', $post_id ) ) );
 	}
 
 	/**
@@ -94,14 +94,14 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => hotspot_field_render( 'room_hotspots', $post_id ) )
+			$this->render_rows( 'rooms', $post_id, static fn () => dotnote_render( 'room_hotspots', $post_id ) )
 		);
 		$this->assertSame(
 			array(
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => do_shortcode( '[hotspot_field name="room_hotspots"]' ) ),
+			$this->render_rows( 'rooms', $post_id, static fn () => do_shortcode( '[dotnote name="room_hotspots"]' ) ),
 			'The shortcode resolves the row in the same way.'
 		);
 	}
@@ -123,7 +123,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 			$post_id
 		);
 
-		$this->assertSame( array( '' ), $this->render_rows_raw( 'rooms', $post_id, static fn () => hotspot_field_render( 'room_hotspots' ) ) );
+		$this->assertSame( array( '' ), $this->render_rows_raw( 'rooms', $post_id, static fn () => dotnote_render( 'room_hotspots' ) ) );
 	}
 
 	/**
@@ -138,7 +138,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->cover_id, 1 ),
 				array( $this->cover_id, 1 ),
 			),
-			$this->render_rows( 'details', $post_id, static fn () => hotspot_field_render( 'detail_hotspots' ) )
+			$this->render_rows( 'details', $post_id, static fn () => dotnote_render( 'detail_hotspots' ) )
 		);
 	}
 
@@ -155,7 +155,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 
 			while ( have_rows( 'room_details' ) ) {
 				the_row();
-				$images[] = $this->rendered_image_id( hotspot_field_render( 'room_detail_hotspots' ) );
+				$images[] = $this->rendered_image_id( dotnote_render( 'room_detail_hotspots' ) );
 			}
 		}
 
@@ -174,7 +174,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->kitchen_id, 1 ),
 				array( $this->cover_id, 1 ),
 			),
-			$this->render_rows( 'sections', $post_id, static fn () => hotspot_field_render( 'section_hotspots' ) )
+			$this->render_rows( 'sections', $post_id, static fn () => dotnote_render( 'section_hotspots' ) )
 		);
 	}
 
@@ -193,14 +193,14 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => hotspot_field_render( 'room_hotspots', $post_id ) )
+			$this->render_rows( 'rooms', $post_id, static fn () => dotnote_render( 'room_hotspots', $post_id ) )
 		);
 		$this->assertSame(
 			array(
 				array( $this->bedroom_id, 1 ),
 				array( $this->bedroom_id, 1 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => hotspot_field_render( 'house_hotspots', $other ) )
+			$this->render_rows( 'rooms', $post_id, static fn () => dotnote_render( 'house_hotspots', $other ) )
 		);
 	}
 
@@ -208,7 +208,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 	 * A top-level Hotspot Field rendered inside a row still uses the
 	 * top-level image, not the row's.
 	 */
-	public function test_a_top_level_hotspot_field_rendered_inside_a_row_uses_the_top_level_image(): void {
+	public function test_a_top_level_dotnote_rendered_inside_a_row_uses_the_top_level_image(): void {
 		$post_id = $this->create_post();
 		$this->go_to_post( $post_id );
 
@@ -217,7 +217,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->cover_id, 1 ),
 				array( $this->cover_id, 1 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => hotspot_field_render( 'house_hotspots' ) )
+			$this->render_rows( 'rooms', $post_id, static fn () => dotnote_render( 'house_hotspots' ) )
 		);
 	}
 
@@ -235,8 +235,8 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		$this->go_to_post( $post_id );
 
 		$html = array_merge(
-			$this->render_foreign_rows( 'rooms', 'option', static fn () => hotspot_field_render( 'house_hotspots' ) ),
-			$this->render_foreign_rows( 'rooms', 'option', static fn () => do_shortcode( '[hotspot_field name="house_hotspots"]' ) )
+			$this->render_foreign_rows( 'rooms', 'option', static fn () => dotnote_render( 'house_hotspots' ) ),
+			$this->render_foreign_rows( 'rooms', 'option', static fn () => do_shortcode( '[dotnote name="house_hotspots"]' ) )
 		);
 
 		$this->assertCount( 2, $html );
@@ -256,8 +256,8 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		$this->go_to_post( $post_id );
 		$this->open_foreign_rows_loop( 'rooms', $other );
 
-		$this->assertRendersImage( $this->cover_id, hotspot_field_render( 'house_hotspots' ) );
-		$this->assertRendersImage( $this->cover_id, do_shortcode( '[hotspot_field name="house_hotspots"]' ) );
+		$this->assertRendersImage( $this->cover_id, dotnote_render( 'house_hotspots' ) );
+		$this->assertRendersImage( $this->cover_id, do_shortcode( '[dotnote name="house_hotspots"]' ) );
 	}
 
 	/**
@@ -277,7 +277,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		update_field( 'field_linked_cover', $this->bedroom_id, $private );
 		$this->go_to_post( $post_id );
 
-		$html = $this->render_foreign_rows( 'rooms', $private, static fn () => do_shortcode( '[hotspot_field name="house_hotspots"]' ) );
+		$html = $this->render_foreign_rows( 'rooms', $private, static fn () => do_shortcode( '[dotnote name="house_hotspots"]' ) );
 
 		$this->assertCount( 2, $html );
 		foreach ( $html as $markup ) {
@@ -288,7 +288,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 	/**
 	 * The shortcode renders a row's Hotspot Field only when visitors may see
 	 * the post the loop reads: not a private, draft or password-protected
-	 * one; hotspot_field_render(), used by themes, still renders it.
+	 * one; dotnote_render(), used by themes, still renders it.
 	 *
 	 * @dataProvider provide_hidden_posts
 	 *
@@ -300,13 +300,13 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		wp_update_post( array( 'ID' => $hidden ) + $post_data );
 		$this->go_to_post( $post_id );
 
-		$this->assertSame( array( '', '' ), $this->render_foreign_rows( 'rooms', $hidden, static fn () => do_shortcode( '[hotspot_field name="room_hotspots"]' ) ) );
+		$this->assertSame( array( '', '' ), $this->render_foreign_rows( 'rooms', $hidden, static fn () => do_shortcode( '[dotnote name="room_hotspots"]' ) ) );
 		$this->assertSame(
 			array(
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->summarize( $this->render_foreign_rows( 'rooms', $hidden, static fn () => hotspot_field_render( 'room_hotspots' ) ) )
+			$this->summarize( $this->render_foreign_rows( 'rooms', $hidden, static fn () => dotnote_render( 'room_hotspots' ) ) )
 		);
 	}
 
@@ -336,7 +336,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->summarize( $this->render_foreign_rows( 'rooms', $other, static fn () => do_shortcode( '[hotspot_field name="room_hotspots"]' ) ) )
+			$this->summarize( $this->render_foreign_rows( 'rooms', $other, static fn () => do_shortcode( '[dotnote name="room_hotspots"]' ) ) )
 		);
 	}
 
@@ -367,22 +367,22 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 			}
 		);
 
-		$this->assertRendersImage( $this->bedroom_id, do_shortcode( '[hotspot_field name="house_hotspots"]' ) );
-		$this->assertRendersImage( $this->bedroom_id, do_shortcode( sprintf( '[hotspot_field name="house_hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertRendersImage( $this->bedroom_id, do_shortcode( '[dotnote name="house_hotspots"]' ) );
+		$this->assertRendersImage( $this->bedroom_id, do_shortcode( sprintf( '[dotnote name="house_hotspots" post_id="%d"]', $post_id ) ) );
 
 		$this->assertSame(
 			array(
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->render_rows( 'rooms', false, static fn () => do_shortcode( '[hotspot_field name="room_hotspots"]' ) )
+			$this->render_rows( 'rooms', false, static fn () => do_shortcode( '[dotnote name="room_hotspots"]' ) )
 		);
 		$this->assertSame(
 			array(
 				array( $this->kitchen_id, 1 ),
 				array( $this->bedroom_id, 2 ),
 			),
-			$this->render_rows( 'rooms', $post_id, static fn () => do_shortcode( sprintf( '[hotspot_field name="room_hotspots" post_id="%d"]', $post_id ) ) )
+			$this->render_rows( 'rooms', $post_id, static fn () => do_shortcode( sprintf( '[dotnote name="room_hotspots" post_id="%d"]', $post_id ) ) )
 		);
 	}
 
@@ -405,7 +405,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 	public function test_a_row_hotspot_field_outside_its_row_renders_nothing(): void {
 		$post_id = $this->create_post();
 
-		$this->assertSame( '', hotspot_field_render( 'room_hotspots', $post_id ) );
+		$this->assertSame( '', dotnote_render( 'room_hotspots', $post_id ) );
 	}
 
 	/**
@@ -416,7 +416,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 		$post_id = $this->create_post();
 		update_post_meta( $post_id, 'cover', wp_get_attachment_url( $this->bedroom_id ) );
 
-		$this->assertRendersImage( $this->bedroom_id, hotspot_field_render( 'house_hotspots', $post_id ) );
+		$this->assertRendersImage( $this->bedroom_id, dotnote_render( 'house_hotspots', $post_id ) );
 	}
 
 	/**
@@ -460,7 +460,7 @@ class HotspotFieldLinkedImageTest extends Hotspot_Field_Test_Case {
 			'key'                => $key,
 			'label'              => 'Hotspots',
 			'name'               => $name,
-			'type'               => 'hotspot',
+			'type'               => 'dotnote_hotspot',
 			'linked_image_field' => $linked,
 		);
 

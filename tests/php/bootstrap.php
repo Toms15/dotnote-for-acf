@@ -5,42 +5,42 @@
  *
  * By default ACF Pro is loaded too. Two environment variables simulate the
  * requirement failures instead:
- * - HOTSPOT_FIELD_TESTS_WITHOUT_ACF=1 does not load ACF at all;
- * - HOTSPOT_FIELD_TESTS_ACF_VERSION=x.y.z makes ACF report that version.
+ * - DOTNOTE_TESTS_WITHOUT_ACF=1 does not load ACF at all;
+ * - DOTNOTE_TESTS_ACF_VERSION=x.y.z makes ACF report that version.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-$hotspot_field_tests_dir = getenv( 'WP_TESTS_DIR' );
+$dotnote_tests_dir = getenv( 'WP_TESTS_DIR' );
 
-if ( ! $hotspot_field_tests_dir || ! file_exists( $hotspot_field_tests_dir . '/includes/functions.php' ) ) {
+if ( ! $dotnote_tests_dir || ! file_exists( $dotnote_tests_dir . '/includes/functions.php' ) ) {
 	fwrite( STDERR, "The WordPress test suite was not found. Run the tests with `npm run test:php`.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 	exit( 1 );
 }
 
 define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Read by the WordPress test suite.
 
-require_once $hotspot_field_tests_dir . '/includes/functions.php';
+require_once $dotnote_tests_dir . '/includes/functions.php';
 
 tests_add_filter(
 	'muplugins_loaded',
 	static function (): void {
-		if ( ! getenv( 'HOTSPOT_FIELD_TESTS_WITHOUT_ACF' ) ) {
+		if ( ! getenv( 'DOTNOTE_TESTS_WITHOUT_ACF' ) ) {
 			require_once WP_PLUGIN_DIR . '/advanced-custom-fields-pro/acf.php';
 			// ACF blocks holding a Hotspot Field, shared with the Playwright suite.
 			require_once dirname( __DIR__ ) . '/fixtures/hotspot-test-blocks/hotspot-test-blocks.php';
 		}
 
-		$acf_version = getenv( 'HOTSPOT_FIELD_TESTS_ACF_VERSION' );
+		$acf_version = getenv( 'DOTNOTE_TESTS_ACF_VERSION' );
 		if ( $acf_version ) {
 			add_filter( 'acf/settings/version', static fn () => $acf_version );
 		}
 
-		require_once dirname( __DIR__, 2 ) . '/hotspot-field-for-acf.php';
+		require_once dirname( __DIR__, 2 ) . '/dotnote-for-acf.php';
 	}
 );
 
-require $hotspot_field_tests_dir . '/includes/bootstrap.php';
+require $dotnote_tests_dir . '/includes/bootstrap.php';
 
 // ACF hooks its local meta (which lets get_field() read an ACF block's values
 // while the block renders) into WordPress when first used. Using it now puts

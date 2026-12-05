@@ -2,7 +2,7 @@
 /**
  * Tests for the frontend Popovers and the frontend assets.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
@@ -14,7 +14,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	/**
 	 * Handle of the frontend stylesheet and script.
 	 */
-	private const HANDLE = 'hotspot-field-for-acf';
+	private const HANDLE = 'dotnote-for-acf';
 
 	/**
 	 * Hotspots used by the tests, in editor order.
@@ -59,7 +59,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * Every button opens its own Popover, holding its Label and Description.
 	 */
 	public function test_each_button_controls_a_popover_with_its_label_and_description(): void {
-		$xpath   = $this->parse( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$xpath   = $this->parse( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 		$buttons = $xpath->query( '//button' );
 
 		$this->assertSame( 2, $buttons->length );
@@ -70,18 +70,18 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 			$popover = $this->popover_of( $xpath, $button );
 
 			$this->assertSame( 'auto', $popover->getAttribute( 'popover' ), 'The Popover closes on Escape and outside clicks.' );
-			$this->assertSame( self::HOTSPOTS[ $index ]['label'], $this->text_of( $xpath, $popover, 'hotspot-field__popover-label' ) );
+			$this->assertSame( self::HOTSPOTS[ $index ]['label'], $this->text_of( $xpath, $popover, 'dotnote__popover-label' ) );
 
 			$popover_ids[] = $popover->getAttribute( 'id' );
 		}
 
-		$this->assertSame( "A brass lamp.\nSecond line.", $this->text_of( $xpath, $this->popover_of( $xpath, $buttons->item( 0 ) ), 'hotspot-field__popover-description' ) );
+		$this->assertSame( "A brass lamp.\nSecond line.", $this->text_of( $xpath, $this->popover_of( $xpath, $buttons->item( 0 ) ), 'dotnote__popover-description' ) );
 		$this->assertCount( 2, array_unique( $popover_ids ), 'Each button has its own Popover.' );
 	}
 
 	/**
 	 * The same Hotspots rendered twice on a page (for example a shortcode in
-	 * the content and hotspot_field_render() in the template) get distinct
+	 * the content and dotnote_render() in the template) get distinct
 	 * Popover IDs, and each copy's buttons open their own Popovers.
 	 */
 	public function test_rendering_twice_gives_each_copy_its_own_popovers(): void {
@@ -90,9 +90,9 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 		$this->save_hotspots( $post_id, self::HOTSPOTS );
 
 		$copies = array(
-			do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ),
-			hotspot_field_render( 'hotspots', $post_id ),
-			hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ),
+			do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ),
+			dotnote_render( 'hotspots', $post_id ),
+			dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ),
 		);
 		$xpath  = $this->parse( implode( '', $copies ) );
 		$ids    = array();
@@ -115,8 +115,8 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * A Description's line breaks are kept as visible line breaks.
 	 */
 	public function test_description_line_breaks_are_rendered(): void {
-		$xpath       = $this->parse( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
-		$description = $xpath->query( '//*[contains(@class, "hotspot-field__popover-description")]' )->item( 0 );
+		$xpath       = $this->parse( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$description = $xpath->query( '//*[contains(@class, "dotnote__popover-description")]' )->item( 0 );
 
 		$this->assertNotNull( $description );
 		$this->assertSame( 1, $xpath->query( './/br', $description )->length );
@@ -126,11 +126,11 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * Without a Description the Popover holds only the Label.
 	 */
 	public function test_popover_without_description_has_only_the_label(): void {
-		$xpath   = $this->parse( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$xpath   = $this->parse( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 		$popover = $this->popover_of( $xpath, $xpath->query( '//button' )->item( 1 ) );
 
-		$this->assertSame( 'Chair', $this->text_of( $xpath, $popover, 'hotspot-field__popover-label' ) );
-		$this->assertSame( 0, $xpath->query( './/*[contains(@class, "hotspot-field__popover-description")]', $popover )->length );
+		$this->assertSame( 'Chair', $this->text_of( $xpath, $popover, 'dotnote__popover-label' ) );
+		$this->assertSame( 0, $xpath->query( './/*[contains(@class, "dotnote__popover-description")]', $popover )->length );
 	}
 
 	/**
@@ -138,7 +138,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * follow the editor-defined order.
 	 */
 	public function test_popovers_follow_their_buttons_in_list_order(): void {
-		$xpath = $this->parse( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$xpath = $this->parse( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 
 		foreach ( $xpath->query( '//button' ) as $button ) {
 			$next = $button->nextSibling; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
@@ -151,11 +151,11 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * Each button carries its Hotspot's data, as the `hotspotfield:open`
+	 * Each button carries its Hotspot's data, as the `dotnote:open`
 	 * event hands it to themes.
 	 */
 	public function test_buttons_carry_the_hotspot_data(): void {
-		$xpath = $this->parse( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$xpath = $this->parse( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 		$data  = array();
 
 		foreach ( $xpath->query( '//button' ) as $button ) {
@@ -185,7 +185,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * Label and Description are escaped in the Popover and in the button data.
 	 */
 	public function test_popover_content_is_escaped(): void {
-		$html = hotspot_field_render_hotspots(
+		$html = dotnote_render_hotspots(
 			array(
 				array(
 					'x'           => 10,
@@ -204,8 +204,8 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 		$button  = $xpath->query( '//button' )->item( 0 );
 		$popover = $this->popover_of( $xpath, $button );
 
-		$this->assertSame( 'Tom & "Jerry" a < b', $this->text_of( $xpath, $popover, 'hotspot-field__popover-label' ) );
-		$this->assertSame( "x > y & 'z'", $this->text_of( $xpath, $popover, 'hotspot-field__popover-description' ) );
+		$this->assertSame( 'Tom & "Jerry" a < b', $this->text_of( $xpath, $popover, 'dotnote__popover-label' ) );
+		$this->assertSame( "x > y & 'z'", $this->text_of( $xpath, $popover, 'dotnote__popover-description' ) );
 		$this->assertSame( 'Tom & "Jerry" a < b', json_decode( $button->getAttribute( 'data-hotspot' ), true )['label'] );
 	}
 
@@ -224,7 +224,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * footer without blocking the page.
 	 */
 	public function test_rendering_enqueues_the_assets(): void {
-		$this->assertNotSame( '', hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$this->assertNotSame( '', dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 
 		$this->assertTrue( wp_style_is( self::HANDLE, 'enqueued' ) );
 		$this->assertTrue( wp_script_is( self::HANDLE, 'enqueued' ) );
@@ -240,7 +240,7 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 		update_field( 'field_hotspot_tests_photo', $this->image_id, $post_id );
 		$this->save_hotspots( $post_id, self::HOTSPOTS );
 
-		$this->assertNotSame( '', do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertNotSame( '', do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) );
 
 		$this->assertTrue( wp_style_is( self::HANDLE, 'enqueued' ) );
 		$this->assertTrue( wp_script_is( self::HANDLE, 'enqueued' ) );
@@ -250,8 +250,8 @@ class HotspotFieldPopoverTest extends Hotspot_Field_Test_Case {
 	 * When nothing is rendered, nothing is enqueued.
 	 */
 	public function test_nothing_is_enqueued_when_nothing_is_rendered(): void {
-		$this->assertSame( '', hotspot_field_render_hotspots( self::HOTSPOTS, 0 ) );
-		$this->assertSame( '', hotspot_field_render( 'no_such_field', self::factory()->post->create() ) );
+		$this->assertSame( '', dotnote_render_hotspots( self::HOTSPOTS, 0 ) );
+		$this->assertSame( '', dotnote_render( 'no_such_field', self::factory()->post->create() ) );
 
 		$this->assertFalse( wp_style_is( self::HANDLE, 'enqueued' ) );
 		$this->assertFalse( wp_script_is( self::HANDLE, 'enqueued' ) );

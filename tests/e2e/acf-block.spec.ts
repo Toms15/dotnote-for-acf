@@ -45,7 +45,7 @@ async function expectImage( field: Locator, attachmentId: number ): Promise< Loc
  * @param rendered Rendered Hotspot Field, or what contains it.
  */
 function renderedHotspots( rendered: Locator ): Promise< Array< { name: string; left: number; top: number } > > {
-	return rendered.locator( '.hotspot-field button' ).evaluateAll( ( buttons: HTMLElement[] ) =>
+	return rendered.locator( '.dotnote button' ).evaluateAll( ( buttons: HTMLElement[] ) =>
 		buttons.map( ( button ) => ( {
 			name: button.textContent?.trim() ?? '',
 			left: parseFloat( button.style.left ),
@@ -117,7 +117,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		` );
 
 		for ( const name of Object.keys( images ) as Array< keyof typeof images > ) {
-			images[ name ] = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', `--title=${ name } ${ suffix }`, `--alt=${ name } image`, '--porcelain' ) );
+			images[ name ] = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', `--title=${ name } ${ suffix }`, `--alt=${ name } image`, '--porcelain' ) );
 			const url = wpEval< string >( `$result = wp_get_attachment_url( ${ images[ name ] } );` );
 			const stem = url.replace( /\.jpe?g$/, '' ).replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
 			stems[ images[ name ] ] = new RegExp( `^${ stem }(-\\d+x\\d+)?\\.jpe?g$` );
@@ -237,7 +237,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 
 				await expectRendered( blockPreview( page, 0 ), [ { name: 'Lamp', left: 30, top: 40 } ] );
 				await expectRendered( blockPreview( page, 1 ), [ { name: 'Lamp', left: 30, top: 40 } ] );
-				await expectUniqueIds( editorCanvasFrame( page ), '.hotspot-field' );
+				await expectUniqueIds( editorCanvasFrame( page ), '.dotnote' );
 
 				await expectImage( await selectBlock( page, 0 ), images.block );
 				await expectImage( await selectBlock( page, 1 ), images.other );
@@ -252,7 +252,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 					{ name: 'Rug', left: 60, top: 60 },
 				] );
 				await expectRendered( blockPreview( page, 0 ), [ { name: 'Lamp', left: 30, top: 40 } ] );
-				await expectUniqueIds( editorCanvasFrame( page ), '.hotspot-field' );
+				await expectUniqueIds( editorCanvasFrame( page ), '.dotnote' );
 
 				// Each preview's buttons open their own block's Popovers.
 				for ( const index of [ 0, 1 ] ) {
@@ -361,7 +361,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 
 		await page.getByRole( 'button', { name: 'Open Expanded Editor' } ).click();
 		const dialog = page.getByRole( 'dialog' );
-		const field = dialog.locator( '.acf-field-hotspot' );
+		const field = dialog.locator( '.acf-field-dotnote-hotspot' );
 		const image = await expectImage( field, images.block );
 		// The dialog slides into place: click once the image stands still.
 		await expect
@@ -398,6 +398,6 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		const sidebarField = await selectBlock( page, 0 );
 		await expect( sidebarField.getByRole( 'listitem' ) ).toHaveCount( 2 );
 		await expect( sidebarField.getByRole( 'listitem' ).nth( 1 ).getByLabel( 'Label' ) ).toHaveValue( 'Chair' );
-		expect( await editorCanvas( page ).locator( '.hotspot-field' ).count() ).toBe( 1 );
+		expect( await editorCanvas( page ).locator( '.dotnote' ).count() ).toBe( 1 );
 	} );
 } );

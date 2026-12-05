@@ -24,7 +24,7 @@ function createPost( name: string, required: boolean ): number {
 			'title'    => 'Hotspot validation ${ key }',
 			'fields'   => array(
 				array( 'key' => 'field_e2e_validation_photo_${ key }', 'label' => 'Photo', 'name' => 'photo', 'type' => 'image', 'return_format' => 'id' ),
-				array( 'key' => 'field_e2e_validation_hotspots_${ key }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'hotspot', 'linked_image_field' => 'photo', 'required' => ${ required ? 1 : 0 } ),
+				array( 'key' => 'field_e2e_validation_hotspots_${ key }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'photo', 'required' => ${ required ? 1 : 0 } ),
 			),
 			'location' => array( array( array( 'param' => 'post', 'operator' => '==', 'value' => '${ postId }' ) ) ),
 		) )['ID'];
@@ -58,7 +58,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 	test.use( { viewport: { width: 1280, height: 1600 } } );
 
 	test.beforeAll( () => {
-		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
+		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
 	} );
 
 	test.afterAll( () => {
@@ -77,7 +77,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 		const postId = createPost( 'label', false );
 		await openEditor( page, postId );
 
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		const image = await loadedImage( field );
 		const rows = field.getByRole( 'listitem' );
 
@@ -116,7 +116,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 		const postId = createPost( 'reorder', false );
 		await openEditor( page, postId );
 
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		const image = await loadedImage( field );
 		const rows = field.getByRole( 'listitem' );
 
@@ -165,7 +165,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 				}
 			}
 			// Every message has an ID of its own.
-			const ids = await field.locator( '.hotspot-field-editor__row-error' ).evaluateAll( ( nodes ) => nodes.map( ( node ) => node.id ) );
+			const ids = await field.locator( '.dotnote-editor__row-error' ).evaluateAll( ( nodes ) => nodes.map( ( node ) => node.id ) );
 			expect( new Set( ids ).size ).toBe( ids.length );
 		};
 
@@ -227,7 +227,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 		const postId = createPost( 'required', true );
 		await openEditor( page, postId );
 
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		const image = await loadedImage( field );
 
 		await saveBlocked( page );
@@ -245,7 +245,7 @@ test.describe( 'Validating a Hotspot Field on save', () => {
 		const postId = createPost( 'optional', false );
 		await openEditor( page, postId );
 
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		await loadedImage( field );
 
 		await save( page );

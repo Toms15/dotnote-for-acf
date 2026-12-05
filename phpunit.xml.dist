@@ -17,11 +17,11 @@
 		<testsuite name="default">
 			<directory suffix="Test.php">tests/php/default</directory>
 		</testsuite>
-		<!-- Run with HOTSPOT_FIELD_TESTS_WITHOUT_ACF=1: ACF is not loaded. -->
+		<!-- Run with DOTNOTE_TESTS_WITHOUT_ACF=1: ACF is not loaded. -->
 		<testsuite name="without-acf">
 			<directory suffix="Test.php">tests/php/without-acf</directory>
 		</testsuite>
-		<!-- Run with HOTSPOT_FIELD_TESTS_ACF_VERSION=6.5.3: ACF reports an unsupported version. -->
+		<!-- Run with DOTNOTE_TESTS_ACF_VERSION=6.5.3: ACF reports an unsupported version. -->
 		<testsuite name="old-acf">
 			<directory suffix="Test.php">tests/php/old-acf</directory>
 		</testsuite>

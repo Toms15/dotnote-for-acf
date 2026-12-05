@@ -15,7 +15,7 @@ import { expect, test } from './helpers';
 const root = join( __dirname, '..', '..' );
 const releaseCheck = join( root, 'scripts/release-check.mjs' );
 const wporgSvn = join( root, 'scripts/wporg-svn.sh' );
-const mainFile = readFileSync( join( root, 'hotspot-field-for-acf.php' ), 'utf8' );
+const mainFile = readFileSync( join( root, 'dotnote-for-acf.php' ), 'utf8' );
 const readme = readFileSync( join( root, 'readme.txt' ), 'utf8' );
 const version = mainFile.match( /^[\s*]*Version:[ \t]*(\S+)/m )![ 1 ];
 
@@ -46,7 +46,7 @@ test.describe( 'release check', () => {
 	function pluginRoot( editMain = ( text: string ) => text, editReadme = ( text: string ) => text ): string {
 		rmSync( fixture, { recursive: true, force: true } );
 		mkdirSync( fixture );
-		writeFileSync( join( fixture, 'hotspot-field-for-acf.php' ), editMain( mainFile ) );
+		writeFileSync( join( fixture, 'dotnote-for-acf.php' ), editMain( mainFile ) );
 		writeFileSync( join( fixture, 'readme.txt' ), editReadme( readme ) );
 		return fixture;
 	}
@@ -66,7 +66,7 @@ test.describe( 'release check', () => {
 	test( 'fails, naming the tag and the file, for a tag other than the plugin version', () => {
 		const result = run( 'node', [ releaseCheck, '9.9.9' ] );
 		expect( result.status ).toBe( 1 );
-		expect( result.output ).toContain( `Tag "9.9.9" does not match the Version header of hotspot-field-for-acf.php: "${ version }".` );
+		expect( result.output ).toContain( `Tag "9.9.9" does not match the Version header of dotnote-for-acf.php: "${ version }".` );
 		expect( result.output ).toContain( `Tag "9.9.9" does not match the Stable tag of readme.txt: "${ version }".` );
 	} );
 
@@ -75,14 +75,14 @@ test.describe( 'release check', () => {
 		const result = run( 'node', [ releaseCheck, `--root=${ dir }`, version ] );
 		expect( result.status ).toBe( 1 );
 		expect( result.output ).toContain( `Tag "${ version }" does not match the Stable tag of readme.txt: "0.9.0".` );
-		expect( result.output ).not.toContain( 'hotspot-field-for-acf.php:' );
+		expect( result.output ).not.toContain( 'dotnote-for-acf.php:' );
 	} );
 
 	test( 'fails when only the plugin Version header lags behind', () => {
 		const dir = pluginRoot( ( text ) => text.replace( /^( \* Version:\s+).*$/m, '$10.9.0' ) );
 		const result = run( 'node', [ releaseCheck, `--root=${ dir }`, version ] );
 		expect( result.status ).toBe( 1 );
-		expect( result.output ).toContain( `Tag "${ version }" does not match the Version header of hotspot-field-for-acf.php: "0.9.0".` );
+		expect( result.output ).toContain( `Tag "${ version }" does not match the Version header of dotnote-for-acf.php: "0.9.0".` );
 		expect( result.output ).not.toContain( 'readme.txt:' );
 	} );
 
@@ -90,7 +90,7 @@ test.describe( 'release check', () => {
 		const dir = pluginRoot( ( text ) => text.replace( /^const VERSION(\s*)= '.*';$/m, "const VERSION$1= '0.9.0';" ) );
 		const result = run( 'node', [ releaseCheck, `--root=${ dir }`, version ] );
 		expect( result.status ).toBe( 1 );
-		expect( result.output ).toContain( `Tag "${ version }" does not match the VERSION constant of hotspot-field-for-acf.php: "0.9.0".` );
+		expect( result.output ).toContain( `Tag "${ version }" does not match the VERSION constant of dotnote-for-acf.php: "0.9.0".` );
 	} );
 
 	test( 'fails when the Stable tag is missing', () => {
@@ -144,7 +144,7 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 	const username = 'deploy-user-7c1e';
 	const password = 'deploy-password-4f9a2b';
 	const credentials = { SVN_USERNAME: username, SVN_PASSWORD: password };
-	const zip = join( root, 'build/hotspot-field-for-acf.zip' );
+	const zip = join( root, 'build/dotnote-for-acf.zip' );
 	let work: string;
 	let repo: string;
 	let distributable: string[];
@@ -154,7 +154,7 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 		distributable = execFileSync( 'unzip', [ '-Z1', zip ], { encoding: 'utf8' } )
 			.split( '\n' )
 			.filter( ( line ) => line && ! line.endsWith( '/' ) )
-			.map( ( line ) => line.replace( /^hotspot-field-for-acf\//, '' ) )
+			.map( ( line ) => line.replace( /^dotnote-for-acf\//, '' ) )
 			.sort();
 
 		// A repository as WordPress.org sets it up, after an earlier release
@@ -186,7 +186,7 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 		expect( result.output ).toContain( `Prepared release ${ version }` );
 		expect( result.status ).toBe( 0 );
 
-		expect( result.output ).toMatch( /^A\s+.*trunk\/hotspot-field-for-acf\.php$/m );
+		expect( result.output ).toMatch( /^A\s+.*trunk\/dotnote-for-acf\.php$/m );
 		expect( result.output ).toMatch( /^D\s+.*trunk\/removed-in-this-release\.php$/m );
 		expect( result.output ).toMatch( /^D\s+.*assets\/screenshot-99\.png$/m );
 		expect( result.output ).toMatch( new RegExp( `^A\\s+\\+?\\s*tags/${ version.replace( /\./g, '\\.' ) }$`, 'm' ) );
@@ -209,7 +209,7 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 		expect( svnFiles( `${ repo }/tags/${ version }` ) ).toEqual( distributable );
 		expect( svnFiles( `${ repo }/assets` ) ).toEqual( filesIn( join( root, '.wordpress-org' ) ) );
 		for ( const file of distributable ) {
-			expect( execFileSync( 'svn', [ 'cat', `${ repo }/tags/${ version }/${ file }` ] ).equals( readFileSync( join( root, 'build/hotspot-field-for-acf', file ) ) ), file ).toBe( true );
+			expect( execFileSync( 'svn', [ 'cat', `${ repo }/tags/${ version }/${ file }` ] ).equals( readFileSync( join( root, 'build/dotnote-for-acf', file ) ) ), file ).toBe( true );
 		}
 
 		const mimeType = ( file: string ) => execFileSync( 'svn', [ 'propget', 'svn:mime-type', `${ repo }/assets/${ file }` ], { encoding: 'utf8' } ).trim();
@@ -243,7 +243,7 @@ test.describe( 'publishing to the WordPress.org SVN repository', () => {
 	test( 'stops before touching SVN when the version does not match the distributable', () => {
 		const result = run( 'bash', [ wporgSvn, 'prepare', zip, repo, '9.9.9', join( work, 'mismatch' ) ] );
 		expect( result.status ).toBe( 1 );
-		expect( result.output ).toContain( 'Tag "9.9.9" does not match the Version header of hotspot-field-for-acf.php' );
+		expect( result.output ).toContain( 'Tag "9.9.9" does not match the Version header of dotnote-for-acf.php' );
 		expect( existsSync( join( work, 'mismatch' ) ) ).toBe( false );
 	} );
 
@@ -371,7 +371,7 @@ test.describe( 'deploy workflow', () => {
 	test( 'deploys the zip built by the build script', () => {
 		const runs = steps.map( ( step ) => step.run ?? '' );
 		const build = runs.findIndex( ( script ) => script.trim() === 'npm run zip' );
-		const prepare = runs.findIndex( ( script ) => script.includes( 'scripts/wporg-svn.sh prepare build/hotspot-field-for-acf.zip ' ) );
+		const prepare = runs.findIndex( ( script ) => script.includes( 'scripts/wporg-svn.sh prepare build/dotnote-for-acf.zip ' ) );
 		expect( build ).toBeGreaterThanOrEqual( 0 );
 		expect( prepare ).toBeGreaterThan( build );
 		expect( runs.join( '\n' ) ).not.toMatch( /rsync|\bzip -|svn (add|commit|import)/ );

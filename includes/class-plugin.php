@@ -3,10 +3,10 @@
  * Bootstrap: checks the ACF requirement, registers the Hotspot Field type,
  * the shortcode and the frontend assets.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -91,7 +91,7 @@ final class Plugin {
 			esc_html(
 				sprintf(
 					/* translators: %s: minimum ACF version number. */
-					__( 'Hotspot Field for ACF requires Advanced Custom Fields (or ACF Pro) %s or later. Please install and activate it.', 'hotspot-field-for-acf' ),
+					__( 'Dotnote for ACF requires Advanced Custom Fields (or ACF Pro) %s or later. Please install and activate it.', 'dotnote-for-acf' ),
 					MINIMUM_ACF_VERSION
 				)
 			)

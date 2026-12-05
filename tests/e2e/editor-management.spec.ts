@@ -98,13 +98,13 @@ test.describe( 'Managing Hotspots in the editor', () => {
 				'title'    => 'Hotspot e2e management ${ suffix }',
 				'fields'   => array(
 					array( 'key' => '${ imageFieldKey }', 'label' => 'Photo', 'name' => 'manage_photo', 'type' => 'image', 'return_format' => 'id' ),
-					array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'manage_hotspots', 'type' => 'hotspot', 'linked_image_field' => 'manage_photo' ),
+					array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'manage_hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'manage_photo' ),
 				),
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			) )['ID'];
 		` );
 
-		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
+		imageId = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=A living room', '--porcelain' ) );
 		postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', '--post_author=1', `--post_title=Hotspot e2e management ${ suffix }`, '--porcelain' ) );
 		wpEval( `$result = update_field( '${ imageFieldKey }', ${ imageId }, ${ postId } );` );
 	} );
@@ -129,7 +129,7 @@ test.describe( 'Managing Hotspots in the editor', () => {
 		storeHotspots( hotspots );
 		page = testPage;
 		await openEditor( page, postId );
-		field = page.locator( '.acf-field-hotspot' );
+		field = page.locator( '.acf-field-dotnote-hotspot' );
 		image = await loadedImage( field );
 		rows = field.getByRole( 'listitem' );
 		await expect( rows ).toHaveCount( hotspots.length );

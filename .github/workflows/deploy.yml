@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to dry-run (default: the Version header of hotspot-field-for-acf.php)'
+        description: 'Version to dry-run (default: the Version header of dotnote-for-acf.php)'
         required: false
         type: string
 
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'wordpress-org' || '' }}
     env:
-      SVN_URL: https://plugins.svn.wordpress.org/hotspot-field-for-acf
+      SVN_URL: https://plugins.svn.wordpress.org/dotnote-for-acf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +72,7 @@ jobs:
           elif [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            version="$(sed -n 's/^[ *]*Version:[[:space:]]*//p' hotspot-field-for-acf.php | head -n 1 | tr -d '[:space:]')"
+            version="$(sed -n 's/^[ *]*Version:[[:space:]]*//p' dotnote-for-acf.php | head -n 1 | tr -d '[:space:]')"
           fi
           echo "Version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -90,7 +90,7 @@ jobs:
       - name: Check the version and prepare the SVN working copy
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: bash scripts/wporg-svn.sh prepare build/hotspot-field-for-acf.zip "$SVN_URL" "$VERSION" "$RUNNER_TEMP/wporg-svn"
+        run: bash scripts/wporg-svn.sh prepare build/dotnote-for-acf.zip "$SVN_URL" "$VERSION" "$RUNNER_TEMP/wporg-svn"
       - name: Commit to WordPress.org
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:

@@ -3,10 +3,10 @@
  * Field resolver: finds a Hotspot Field and the image of its Linked Image
  * Field.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -179,7 +179,7 @@ final class Field_Resolver {
 	 * @param array $field Field.
 	 */
 	private static function is_hotspot_field( array $field ): bool {
-		return 'hotspot' === ( $field['type'] ?? '' ) && is_string( $field['linked_image_field'] ?? null ) && '' !== $field['linked_image_field'];
+		return 'dotnote_hotspot' === ( $field['type'] ?? '' ) && is_string( $field['linked_image_field'] ?? null ) && '' !== $field['linked_image_field'];
 	}
 
 	/**

@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: Hotspot Field test blocks
- * Description: Test environment only: registers ACF blocks holding a Hotspot Field, for the PHPUnit and Playwright suites of Hotspot Field for ACF.
+ * Description: Test environment only: registers ACF blocks holding a Hotspot Field, for the PHPUnit and Playwright suites of Dotnote for ACF.
  * Version:     1.0.0
  * License:     GPLv2 or later
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -18,9 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * the block; and two that render through a callback instead of a template,
  * one per way of registering it. Each holds an image field `photo` and a
  * Hotspot Field `hotspots` linked to it, and renders the Hotspot Field with
- * hotspot_field_render().
+ * dotnote_render().
  */
-const HOTSPOT_FIELD_TEST_BLOCKS = array(
+const DOTNOTE_TEST_BLOCKS = array(
 	'acf/hotspot-test-v2'           => 'hotspot-v2',
 	'acf/hotspot-test-v3'           => 'hotspot-v3',
 	'acf/hotspot-test-meta'         => 'hotspot-meta',
@@ -34,7 +34,7 @@ const HOTSPOT_FIELD_TEST_BLOCKS = array(
  *
  * @param array $block The block being rendered.
  */
-function hotspot_field_test_block_render( array $block ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Read by the template.
+function dotnote_test_block_render( array $block ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Read by the template.
 	require __DIR__ . '/blocks/render.php';
 }
 
@@ -45,8 +45,8 @@ add_action(
 			return;
 		}
 
-		foreach ( array_filter( HOTSPOT_FIELD_TEST_BLOCKS ) as $hotspot_field_folder ) {
-			register_block_type( __DIR__ . '/blocks/' . $hotspot_field_folder );
+		foreach ( array_filter( DOTNOTE_TEST_BLOCKS ) as $dotnote_folder ) {
+			register_block_type( __DIR__ . '/blocks/' . $dotnote_folder );
 		}
 	}
 );
@@ -67,7 +67,7 @@ add_action(
 				'mode'              => 'preview',
 				'acf_block_version' => 3,
 				'api_version'       => 3,
-				'render_callback'   => 'hotspot_field_test_block_render',
+				'render_callback'   => 'dotnote_test_block_render',
 			)
 		);
 	}
@@ -76,26 +76,26 @@ add_action(
 add_action(
 	'acf/include_fields',
 	static function (): void {
-		foreach ( array_keys( HOTSPOT_FIELD_TEST_BLOCKS ) as $hotspot_field_block ) {
-			$hotspot_field_slug = str_replace( array( 'acf/', '-' ), array( '', '_' ), $hotspot_field_block );
+		foreach ( array_keys( DOTNOTE_TEST_BLOCKS ) as $dotnote_block ) {
+			$dotnote_slug = str_replace( array( 'acf/', '-' ), array( '', '_' ), $dotnote_block );
 
 			acf_add_local_field_group(
 				array(
-					'key'      => "group_{$hotspot_field_slug}",
-					'title'    => "Hotspot test block ({$hotspot_field_block})",
+					'key'      => "group_{$dotnote_slug}",
+					'title'    => "Hotspot test block ({$dotnote_block})",
 					'fields'   => array(
 						array(
-							'key'           => "field_{$hotspot_field_slug}_photo",
+							'key'           => "field_{$dotnote_slug}_photo",
 							'label'         => 'Block photo',
 							'name'          => 'photo',
 							'type'          => 'image',
 							'return_format' => 'id',
 						),
 						array(
-							'key'                => "field_{$hotspot_field_slug}_hotspots",
+							'key'                => "field_{$dotnote_slug}_hotspots",
 							'label'              => 'Block hotspots',
 							'name'               => 'hotspots',
-							'type'               => 'hotspot',
+							'type'               => 'dotnote_hotspot',
 							'linked_image_field' => 'photo',
 						),
 					),
@@ -104,7 +104,7 @@ add_action(
 							array(
 								'param'    => 'block',
 								'operator' => '==',
-								'value'    => $hotspot_field_block,
+								'value'    => $dotnote_block,
 							),
 						),
 					),

@@ -8,6 +8,6 @@
 	"acf": {
 		"blockVersion": 3,
 		"mode": "preview",
-		"renderCallback": "hotspot_field_test_block_render"
+		"renderCallback": "dotnote_test_block_render"
 	}
 }

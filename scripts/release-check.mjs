@@ -2,7 +2,7 @@
 /**
  * Checks that a release tag matches the plugin's version everywhere
  * WordPress.org reads it: the `Version` header and the `VERSION` constant of
- * hotspot-field-for-acf.php, and the `Stable tag` of readme.txt.
+ * dotnote-for-acf.php, and the `Stable tag` of readme.txt.
  *
  * Usage: node scripts/release-check.mjs [--root=<plugin dir>] <tag>
  *
@@ -55,11 +55,11 @@ function find( text, pattern ) {
 	return text?.match( pattern )?.[ 1 ].trim() ?? null;
 }
 
-const mainFile = read( 'hotspot-field-for-acf.php' );
+const mainFile = read( 'dotnote-for-acf.php' );
 const readme = read( 'readme.txt' );
 const found = [
-	[ 'the Version header of hotspot-field-for-acf.php', find( mainFile, /^[\s*]*Version:[ \t]*(\S+)[ \t]*$/m ) ],
-	[ 'the VERSION constant of hotspot-field-for-acf.php', find( mainFile, /^const VERSION\s*=\s*'([^']*)';/m ) ],
+	[ 'the Version header of dotnote-for-acf.php', find( mainFile, /^[\s*]*Version:[ \t]*(\S+)[ \t]*$/m ) ],
+	[ 'the VERSION constant of dotnote-for-acf.php', find( mainFile, /^const VERSION\s*=\s*'([^']*)';/m ) ],
 	[ 'the Stable tag of readme.txt', find( readme, /^Stable tag:[ \t]*(\S+)[ \t]*$/m ) ],
 ];
 
@@ -79,7 +79,7 @@ if ( errors.length > 0 ) {
 	for ( const error of errors ) {
 		console.error( process.env.GITHUB_ACTIONS ? `::error title=Release check::${ error }` : error );
 	}
-	console.error( 'Bump the version in hotspot-field-for-acf.php (header and VERSION) and the Stable tag in readme.txt, then tag that commit.' );
+	console.error( 'Bump the version in dotnote-for-acf.php (header and VERSION) and the Stable tag in readme.txt, then tag that commit.' );
 	process.exit( 1 );
 }
 

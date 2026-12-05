@@ -8,9 +8,9 @@
 		"./tests/fixtures/hotspot-test-blocks"
 	],
 	"mappings": {
-		"wp-content/plugins/hotspot-field-for-acf": "."
+		"wp-content/plugins/dotnote-for-acf": "."
 	},
 	"lifecycleScripts": {
-		"afterStart": "wp-env run cli wp plugin activate hotspot-field-for-acf && wp-env run tests-cli wp plugin activate hotspot-field-for-acf"
+		"afterStart": "wp-env run cli wp plugin activate dotnote-for-acf && wp-env run tests-cli wp plugin activate dotnote-for-acf"
 	}
 }
