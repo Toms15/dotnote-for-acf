@@ -2,19 +2,19 @@
 /**
  * Renderer: frontend markup for Hotspots on an image.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Produces the frontend markup of a Hotspot Field. Every render entry point
- * (shortcode, hotspot_field_render(), hotspot_field_render_hotspots()) ends up
+ * (shortcode, dotnote_render(), dotnote_render_hotspots()) ends up
  * here, so they all produce the same markup, apart from the Popover IDs:
  * those are unique per request, so a field rendered twice on a page (say a
- * shortcode in the content and hotspot_field_render() in the template) is
+ * shortcode in the content and dotnote_render() in the template) is
  * still valid HTML and each button opens its own Popover, with or without
  * JavaScript. The block editor shows ACF block previews rendered by
  * separate requests side by side, so there the IDs also carry a random part.
@@ -24,13 +24,13 @@ final class Renderer {
 	/**
 	 * Handle of the frontend stylesheet.
 	 */
-	public const STYLE_HANDLE = 'hotspot-field-for-acf';
+	public const STYLE_HANDLE = 'dotnote-for-acf';
 
 	/**
 	 * Handle of the frontend script, which positions the Popovers and
-	 * dispatches the `hotspotfield:open` event.
+	 * dispatches the `dotnote:open` event.
 	 */
-	public const SCRIPT_HANDLE = 'hotspot-field-for-acf';
+	public const SCRIPT_HANDLE = 'dotnote-for-acf';
 
 	/**
 	 * Registers (does not enqueue) the frontend assets.
@@ -38,14 +38,14 @@ final class Renderer {
 	public static function register_assets(): void {
 		wp_register_style(
 			self::STYLE_HANDLE,
-			plugins_url( 'assets/css/hotspot-field.css', PLUGIN_FILE ),
+			plugins_url( 'assets/css/dotnote.css', PLUGIN_FILE ),
 			array(),
 			VERSION
 		);
 
 		wp_register_script(
 			self::SCRIPT_HANDLE,
-			plugins_url( 'assets/js/hotspot-field.js', PLUGIN_FILE ),
+			plugins_url( 'assets/js/dotnote.js', PLUGIN_FILE ),
 			array(),
 			VERSION,
 			array(
@@ -87,7 +87,7 @@ final class Renderer {
 		wp_enqueue_style( self::STYLE_HANDLE );
 		wp_enqueue_script( self::SCRIPT_HANDLE );
 
-		return '<div class="hotspot-field">' . $image_html . $buttons . '</div>';
+		return '<div class="dotnote">' . $image_html . $buttons . '</div>';
 	}
 
 	/**
@@ -101,15 +101,15 @@ final class Renderer {
 		$name = '' !== $hotspot['label']
 			? $hotspot['label']
 			/* translators: %d: position of the Hotspot in the list, starting at 1. */
-			: sprintf( __( 'Hotspot %d', 'hotspot-field-for-acf' ), $index + 1 );
+			: sprintf( __( 'Hotspot %d', 'dotnote-for-acf' ), $index + 1 );
 
 		$description = '' !== $hotspot['description']
-			? sprintf( '<p class="hotspot-field__popover-description">%s</p>', nl2br( esc_html( $hotspot['description'] ), false ) )
+			? sprintf( '<p class="dotnote__popover-description">%s</p>', nl2br( esc_html( $hotspot['description'] ), false ) )
 			: '';
 
 		return sprintf(
-			'<button type="button" class="hotspot-field__hotspot" style="%1$s" popovertarget="%2$s" data-hotspot="%3$s"><span class="hotspot-field__label">%4$s</span></button>'
-			. '<div class="hotspot-field__popover" id="%2$s" popover="auto"><p class="hotspot-field__popover-label">%4$s</p>%5$s</div>',
+			'<button type="button" class="dotnote__hotspot" style="%1$s" popovertarget="%2$s" data-hotspot="%3$s"><span class="dotnote__label">%4$s</span></button>'
+			. '<div class="dotnote__popover" id="%2$s" popover="auto"><p class="dotnote__popover-label">%4$s</p>%5$s</div>',
 			esc_attr( sprintf( 'left: %s%%; top: %s%%;', self::number( $hotspot['x'] ), self::number( $hotspot['y'] ) ) ),
 			esc_attr( $popover_id ),
 			esc_attr( (string) wp_json_encode( $hotspot ) ),
@@ -129,12 +129,12 @@ final class Renderer {
 		static $random = null;
 
 		if ( ! is_admin() && ! wp_doing_ajax() && ! wp_is_serving_rest_request() ) {
-			return 'hotspot-field-';
+			return 'dotnote-';
 		}
 
 		$random ??= substr( md5( wp_generate_uuid4() ), 0, 8 );
 
-		return "hotspot-field-{$random}-";
+		return "dotnote-{$random}-";
 	}
 
 	/**

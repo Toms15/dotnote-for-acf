@@ -1,5 +1,5 @@
 {
-	"name": "toms15/hotspot-field-for-acf",
+	"name": "toms15/dotnote-for-acf",
 	"description": "An ACF field type that lets editors mark points of interest on an image.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",

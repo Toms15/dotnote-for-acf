@@ -2,7 +2,7 @@
 /**
  * Tests for the plugin when ACF is not active.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
@@ -18,7 +18,7 @@ class WithoutAcfTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		$this->assertStringContainsString(
-			'Hotspot Field for ACF requires Advanced Custom Fields (or ACF Pro) 6.6 or later.',
+			'Dotnote for ACF requires Advanced Custom Fields (or ACF Pro) 6.6 or later.',
 			get_echo( 'do_action', array( 'admin_notices' ) )
 		);
 	}
@@ -30,8 +30,8 @@ class WithoutAcfTest extends WP_UnitTestCase {
 	public function test_render_entry_points_output_nothing(): void {
 		$post_id = self::factory()->post->create();
 
-		$this->assertSame( '', hotspot_field_render( 'hotspots', $post_id ) );
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertSame( '', dotnote_render( 'hotspots', $post_id ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) );
 	}
 
 	/**
@@ -40,6 +40,6 @@ class WithoutAcfTest extends WP_UnitTestCase {
 	public function test_other_users_do_not_see_the_notice(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 
-		$this->assertStringNotContainsString( 'Hotspot Field for ACF', get_echo( 'do_action', array( 'admin_notices' ) ) );
+		$this->assertStringNotContainsString( 'Dotnote for ACF', get_echo( 'do_action', array( 'admin_notices' ) ) );
 	}
 }

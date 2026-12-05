@@ -1,11 +1,11 @@
 /*
- * Hotspot Field for ACF: editor.
+ * Dotnote for ACF: editor.
  */
-.hotspot-field-editor__instructions {
+.dotnote-editor__instructions {
 	margin: 0 0 8px;
 }
 
-.hotspot-field-editor__canvas {
+.dotnote-editor__canvas {
 	position: relative;
 	display: inline-block;
 	max-width: 100%;
@@ -13,24 +13,24 @@
 	user-select: none;
 }
 
-.hotspot-field-editor__canvas[hidden] {
+.dotnote-editor__canvas[hidden] {
 	display: none;
 }
 
-.hotspot-field-editor__image {
+.dotnote-editor__image {
 	display: block;
 	max-width: 100%;
 	height: auto;
 	cursor: crosshair;
 }
 
-.hotspot-field-editor__markers {
+.dotnote-editor__markers {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 }
 
-.hotspot-field-editor__marker {
+.dotnote-editor__marker {
 	position: absolute;
 	box-sizing: border-box;
 	min-width: 24px;
@@ -57,39 +57,39 @@
  * two close markers' targets overlap the other's visible marker, the editor
  * script grabs the marker that is visible under the pointer.
  */
-.hotspot-field-editor__marker::before {
+.dotnote-editor__marker::before {
 	content: "";
 	position: absolute;
 	inset: -12px;
 }
 
-.hotspot-field-editor__marker:active {
+.dotnote-editor__marker:active {
 	cursor: grabbing;
 }
 
-.hotspot-field-editor__marker[aria-current="true"] {
+.dotnote-editor__marker[aria-current="true"] {
 	background: #d63638;
 	outline: 2px solid #d63638;
 	outline-offset: 1px;
 }
 
-.hotspot-field-editor__marker:focus-visible {
+.dotnote-editor__marker:focus-visible {
 	outline: 2px solid #1d2327;
 	outline-offset: 2px;
 	box-shadow: 0 0 0 4px #fff;
 }
 
-.hotspot-field-editor__list {
+.dotnote-editor__list {
 	margin: 12px 0 0;
 	padding: 0;
 	list-style: none;
 }
 
-.hotspot-field-editor__list:empty {
+.dotnote-editor__list:empty {
 	display: none;
 }
 
-.hotspot-field-editor__row {
+.dotnote-editor__row {
 	display: grid;
 	grid-template-columns: max-content 1fr;
 	gap: 4px 8px;
@@ -100,23 +100,23 @@
 	border-left: 4px solid #dcdcde;
 }
 
-.hotspot-field-editor__row[aria-current="true"] {
+.dotnote-editor__row[aria-current="true"] {
 	border-left-color: #d63638;
 }
 
-.hotspot-field-editor__row-title {
+.dotnote-editor__row-title {
 	grid-column: 1 / -1;
 	font-weight: 600;
 }
 
-.hotspot-field-editor__row-actions {
+.dotnote-editor__row-actions {
 	display: flex;
 	grid-column: 1 / -1;
 	gap: 4px;
 	justify-content: flex-end;
 }
 
-.hotspot-field-editor__row label {
+.dotnote-editor__row label {
 	padding-top: 4px;
 }
 
@@ -125,19 +125,19 @@
  * warning icon before its message, so it never looks like the selected row
  * (solid accent on the left) and does not rely on colour alone.
  */
-.hotspot-field-editor__row.has-error {
+.dotnote-editor__row.has-error {
 	border-style: dashed;
 	border-width: 2px 2px 2px 4px;
 	border-color: #d63638;
 	background: #fcf0f1;
 }
 
-.hotspot-field-editor__row.has-error[aria-current="true"] {
+.dotnote-editor__row.has-error[aria-current="true"] {
 	border-left-style: solid;
 	border-left-color: #1d2327;
 }
 
-.hotspot-field-editor__row-error {
+.dotnote-editor__row-error {
 	display: flex;
 	grid-column: 2;
 	gap: 4px;
@@ -147,27 +147,27 @@
 	font-weight: 600;
 }
 
-.hotspot-field-editor__row-error::before {
+.dotnote-editor__row-error::before {
 	content: "\f534";
 	/* Decorative: the message already says what is wrong. */
 	content: "\f534" / "";
 	font: normal 20px/1 dashicons;
 }
 
-.hotspot-field-editor__row-error[hidden] {
+.dotnote-editor__row-error[hidden] {
 	display: none;
 }
 
 /*
  * Why there is no image: no image chosen yet, or no Linked Image Field.
  */
-.hotspot-field-editor__message {
+.dotnote-editor__message {
 	margin: 0 0 8px;
 	padding: 8px 12px;
 	border-left: 4px solid #dba617;
 	background: #fcf9e8;
 }
 
-.hotspot-field-editor__message:empty {
+.dotnote-editor__message:empty {
 	display: none;
 }

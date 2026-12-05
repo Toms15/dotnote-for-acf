@@ -2,7 +2,7 @@
 /**
  * Tests for the render-context helpers of the shared test case.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**

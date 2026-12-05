@@ -2,7 +2,7 @@
 /**
  * Tests for Hotspot Fields inside ACF blocks.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
@@ -120,7 +120,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 								'key'                => 'field_hotspot_block_tests_gallery_hotspots',
 								'label'              => 'Hotspots',
 								'name'               => 'hotspots',
-								'type'               => 'hotspot',
+								'type'               => 'dotnote_hotspot',
 								'linked_image_field' => 'photo',
 							),
 						),
@@ -156,8 +156,8 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * Inside a block, the shortcode, hotspot_field_render() and
-	 * hotspot_field_render_hotspots() fed with get_field() render the same
+	 * Inside a block, the shortcode, dotnote_render() and
+	 * dotnote_render_hotspots() fed with get_field() render the same
 	 * markup.
 	 *
 	 * @dataProvider block_names
@@ -172,8 +172,8 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 		$this->assertRendersBlock( $expected );
 
 		$entry_points = array(
-			'shortcode'                     => static fn () => do_shortcode( '[hotspot_field name="hotspots"]' ),
-			'hotspot_field_render_hotspots' => static fn () => hotspot_field_render_hotspots( (array) get_field( 'hotspots' ), (int) get_field( 'photo' ) ),
+			'shortcode'               => static fn () => do_shortcode( '[dotnote name="hotspots"]' ),
+			'dotnote_render_hotspots' => static fn () => dotnote_render_hotspots( (array) get_field( 'hotspots' ), (int) get_field( 'photo' ) ),
 		);
 
 		foreach ( $entry_points as $entry_point => $render ) {
@@ -237,7 +237,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 		$this->open_foreign_rows_loop( 'gallery', $foreign );
 
 		$this->assertRendersBlock( $this->render_blocks( get_the_content() ) );
-		$this->assertRendersBlock( $this->render_blocks( get_the_content(), static fn () => do_shortcode( '[hotspot_field name="hotspots"]' ) ) );
+		$this->assertRendersBlock( $this->render_blocks( get_the_content(), static fn () => do_shortcode( '[dotnote name="hotspots"]' ) ) );
 	}
 
 	/**
@@ -260,10 +260,10 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 			$rows = $this->render_foreign_rows(
 				'gallery',
 				$foreign,
-				static fn () => hotspot_field_render( 'hotspots' ) . do_shortcode( '[hotspot_field name="hotspots"]' )
+				static fn () => dotnote_render( 'hotspots' ) . do_shortcode( '[dotnote name="hotspots"]' )
 			);
 
-			return implode( '', $rows ) . '<div class="after-loop">' . hotspot_field_render( 'hotspots' ) . '</div>';
+			return implode( '', $rows ) . '<div class="after-loop">' . dotnote_render( 'hotspots' ) . '</div>';
 		};
 
 		foreach ( array( 'no loop around the block', 'a loop left open around the block' ) as $context ) {
@@ -311,7 +311,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 		$html = $this->render_blocks(
 			get_the_content(),
 			function () use ( $foreign, $inner, &$depth ): ?string {
-				// The nested block renders its field with hotspot_field_render().
+				// The nested block renders its field with dotnote_render().
 				if ( $depth > 0 ) {
 					return null;
 				}
@@ -320,7 +320,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 				$rows = $this->render_foreign_rows(
 					'gallery',
 					$foreign,
-					static fn () => '<div class="inner">' . do_blocks( $inner ) . '</div><div class="row">' . hotspot_field_render( 'hotspots' ) . '</div>'
+					static fn () => '<div class="inner">' . do_blocks( $inner ) . '</div><div class="row">' . dotnote_render( 'hotspots' ) . '</div>'
 				);
 				--$depth;
 
@@ -376,7 +376,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	/**
 	 * In a preview, where the global post is the previewed post while ACF
 	 * reads its latest revision, the blocks of the revision's content render
-	 * their own Hotspots, through hotspot_field_render() and the shortcode,
+	 * their own Hotspots, through dotnote_render() and the shortcode,
 	 * for a published post and a draft alike.
 	 *
 	 * @dataProvider provide_preview_cases
@@ -401,7 +401,7 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 		$content     = get_post( $revision_id )->post_content;
 
 		$this->assertRendersBlock( $this->render_blocks( $content ) );
-		$this->assertRendersBlock( $this->render_blocks( $content, static fn () => do_shortcode( '[hotspot_field name="hotspots"]' ) ) );
+		$this->assertRendersBlock( $this->render_blocks( $content, static fn () => do_shortcode( '[dotnote name="hotspots"]' ) ) );
 	}
 
 	/**
@@ -445,16 +445,16 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	 * the stylesheet loads only where a Hotspot Field is rendered.
 	 */
 	public function test_the_block_editor_loads_the_frontend_stylesheet_for_previews(): void {
-		wp_dequeue_style( HotspotFieldForAcf\Renderer::STYLE_HANDLE );
+		wp_dequeue_style( Dotnote\Renderer::STYLE_HANDLE );
 
 		$this->go_to( home_url( '/' ) );
 		do_action( 'enqueue_block_assets' );
-		$this->assertFalse( wp_style_is( HotspotFieldForAcf\Renderer::STYLE_HANDLE, 'enqueued' ), 'Not on the frontend.' );
+		$this->assertFalse( wp_style_is( Dotnote\Renderer::STYLE_HANDLE, 'enqueued' ), 'Not on the frontend.' );
 
 		$this->in_block_editor( static fn () => do_action( 'enqueue_block_assets' ) );
 
-		$this->assertTrue( wp_style_is( HotspotFieldForAcf\Renderer::STYLE_HANDLE, 'enqueued' ), 'In the block editor.' );
-		wp_dequeue_style( HotspotFieldForAcf\Renderer::STYLE_HANDLE );
+		$this->assertTrue( wp_style_is( Dotnote\Renderer::STYLE_HANDLE, 'enqueued' ), 'In the block editor.' );
+		wp_dequeue_style( Dotnote\Renderer::STYLE_HANDLE );
 	}
 
 	/**

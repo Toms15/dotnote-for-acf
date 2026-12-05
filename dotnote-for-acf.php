@@ -1,7 +1,7 @@
 <?php
 /**
- * Plugin Name:       Hotspot Field for ACF
- * Description:       An ACF field type that lets editors mark points of interest on an image and lets visitors open each point to read about it.
+ * Plugin Name:       Dotnote for ACF
+ * Description:       Add interactive hotspots to any image with ACF: editors place points on the image, visitors click each one to read its label and description.
  * Version:           1.0.0
  * Requires at least: 6.8
  * Requires PHP:      8.3
@@ -9,12 +9,12 @@
  * Author URI:        https://github.com/Toms15
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       hotspot-field-for-acf
+ * Text Domain:       dotnote-for-acf
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 

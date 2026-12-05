@@ -11,7 +11,7 @@ import { adminId, expect, loadedImage, openEditor, resetMetaBoxesHeight, test, w
  * to `test-results/` so it leaves the committed ones alone.
  */
 const root = join( __dirname, '..', '..' );
-const outputDir = join( root, process.env.HOTSPOT_FIELD_SCREENSHOTS_DIR ?? 'test-results/wordpress-org' );
+const outputDir = join( root, process.env.DOTNOTE_SCREENSHOTS_DIR ?? 'test-results/wordpress-org' );
 
 /** The captions of readme.txt's Screenshots section, in order. */
 function captions(): string[] {
@@ -40,7 +40,7 @@ test.use( { viewport: { width: 1280, height: 900 } } );
 
 test.beforeAll( () => {
 	resetMetaBoxesHeight();
-	imageId = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=An evening landscape', '--porcelain' ) );
+	imageId = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', '--alt=An evening landscape', '--porcelain' ) );
 	postId = Number( wp( 'post', 'create', '--post_type=post', '--post_status=publish', `--post_author=${ adminId() }`, '--post_title=An evening landscape', '--porcelain' ) );
 	// The field group shows on this post only, leaving other specs' posts alone.
 	fieldGroupId = wpEval< number >( `
@@ -49,7 +49,7 @@ test.beforeAll( () => {
 			'title'    => 'Points of interest',
 			'fields'   => array(
 				array( 'key' => '${ imageFieldKey }', 'label' => 'Photo', 'name' => 'screenshot_photo', 'type' => 'image', 'return_format' => 'id', 'preview_size' => 'thumbnail' ),
-				array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'screenshot_hotspots', 'type' => 'hotspot', 'linked_image_field' => 'screenshot_photo' ),
+				array( 'key' => '${ hotspotFieldKey }', 'label' => 'Hotspots', 'name' => 'screenshot_hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'screenshot_photo' ),
 			),
 			'location' => array( array( array( 'param' => 'post', 'operator' => '==', 'value' => '${ postId }' ) ) ),
 		) )['ID'];
@@ -59,7 +59,7 @@ test.beforeAll( () => {
 		$result = update_field( '${ hotspotFieldKey }', json_decode( '${ JSON.stringify( hotspots ) }', true ), ${ postId } );
 	` );
 	pageId = Number(
-		wp( 'post', 'create', '--post_type=page', '--post_status=publish', '--post_title=An evening landscape', `--post_content=[hotspot_field name="screenshot_hotspots" post_id="${ postId }"]`, '--porcelain' )
+		wp( 'post', 'create', '--post_type=page', '--post_status=publish', '--post_title=An evening landscape', `--post_content=[dotnote name="screenshot_hotspots" post_id="${ postId }"]`, '--porcelain' )
 	);
 	mkdirSync( outputDir, { recursive: true } );
 } );
@@ -114,7 +114,7 @@ test.describe( 'WordPress.org screenshots', () => {
 		await page.setViewportSize( { width: 1100, height: 2200 } );
 		await openEditor( page, postId );
 		await page.evaluate( () => ( window as any ).wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'metaBoxesMainOpenHeight', 100000 ) );
-		const field = page.locator( '.acf-field-hotspot' );
+		const field = page.locator( '.acf-field-dotnote-hotspot' );
 		await loadedImage( field );
 		await expect( field.getByRole( 'listitem' ) ).toHaveCount( hotspots.length );
 
@@ -129,12 +129,12 @@ test.describe( 'WordPress.org screenshots', () => {
 
 	test( 'screenshot 2: a visitor opens a Hotspot', async ( { page } ) => {
 		await page.goto( `/?page_id=${ pageId }` );
-		const wrapper = page.locator( '.hotspot-field' );
+		const wrapper = page.locator( '.dotnote' );
 		await expect.poll( () => wrapper.locator( 'img' ).evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
 
 		const button = page.getByRole( 'button', { name: 'Sun' } );
 		await button.click();
-		const popover = page.locator( '.hotspot-field__popover:popover-open' );
+		const popover = page.locator( '.dotnote__popover:popover-open' );
 		await expect( popover ).toContainText( 'Low in the evening sky' );
 		await page.mouse.move( 0, 0 );
 

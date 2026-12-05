@@ -1,6 +1,6 @@
-=== Hotspot Field for ACF ===
+=== Dotnote for ACF ===
 Contributors: toms15
-Tags: acf, hotspots, image, points of interest, custom fields
+Tags: acf, hotspots, interactive image, points of interest, custom fields
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.3
@@ -8,11 +8,13 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-An ACF field type that lets editors mark points of interest on an image, and lets visitors open each one to read about it.
+Add interactive hotspots to any image with ACF: editors place points on the image, visitors click each one to read its label and description.
 
 == Description ==
 
-Hotspot Field for ACF adds a **Hotspot** field type to Advanced Custom Fields. Use it to mark products in a room, parts of a machine or places on a map.
+Dotnote for ACF adds a **Hotspot** field type to Advanced Custom Fields (ACF). It turns any image into an interactive one: editors click on the image to place Hotspots, each with a Label and an optional Description, and visitors click or tap a Hotspot to open a Popover with its text. Use it for shoppable room photos, annotated product diagrams, floor plans or maps.
+
+Dotnote is an independent plugin and is not affiliated with or endorsed by Advanced Custom Fields or WP Engine.
 
 * **Site builders** add a Hotspot Field to any field group, repeater row or ACF block and name its **Linked Image Field**: the ACF image field whose image the Hotspots are placed on.
 * **Editors** see that image in the Hotspot Field, click to add a **Hotspot**, give it a **Label** and an optional **Description**, drag it or move it with the arrow keys, reorder it with Up and Down and remove it.
@@ -25,7 +27,7 @@ Highlights:
 * The Linked Image Field may return an image ID, an image array or a URL.
 * Accessible: every marker is a button named by its Label that announces whether its Popover is open; the editor is fully usable with the keyboard and a screen reader.
 * Frontend output through a shortcode or two PHP functions, all producing the same markup.
-* Minimal CSS, themeable with CSS custom properties, and a cancelable `hotspotfield:open` DOM event to replace or extend the Popover.
+* Minimal CSS, themeable with CSS custom properties, and a cancelable `dotnote:open` DOM event to replace or extend the Popover.
 * CSS and JavaScript load only on pages where a Hotspot Field is rendered.
 
 = Requirements =
@@ -33,17 +35,17 @@ Highlights:
 * WordPress 6.8 or later
 * PHP 8.3 or later
 * Advanced Custom Fields (or ACF Pro) 6.6 or later. Repeaters and ACF blocks are ACF Pro features; regular field groups work with the free ACF.
-* Visitors need a browser that supports the Popover API (all current major browsers). Without it the markers do nothing and the `hotspotfield:open` event never fires.
+* Visitors need a browser that supports the Popover API (all current major browsers). Without it the markers do nothing and the `dotnote:open` event never fires.
 
 Without a compatible ACF version the plugin does nothing except show an admin notice.
 
 == Installation ==
 
 1. Install and activate Advanced Custom Fields (or ACF Pro) 6.6 or later.
-2. Install Hotspot Field for ACF from the Plugins screen (Plugins > Add New Plugin) or upload the plugin folder to `/wp-content/plugins/`, then activate it.
+2. Install Dotnote for ACF from the Plugins screen (Plugins > Add New Plugin) or upload the plugin folder to `/wp-content/plugins/`, then activate it.
 3. In a field group, add an **Image** field (for example named `photo`) and a field of type **Hotspot** (for example named `hotspots`). In the Hotspot Field's settings, enter `photo` as its **Linked Image Field**.
 4. Edit a post using that field group: choose an image, then click on it to add Hotspots.
-5. Show the Hotspots on the frontend with the `[hotspot_field]` shortcode or a PHP function, as described under Usage below.
+5. Show the Hotspots on the frontend with the `[dotnote]` shortcode or a PHP function, as described under Usage below.
 
 == Usage ==
 
@@ -53,24 +55,24 @@ The examples use an image field named `photo` and a Hotspot Field named `hotspot
 
 Renders a Hotspot Field of the current post:
 
-    [hotspot_field name="hotspots"]
+    [dotnote name="hotspots"]
 
 Optional attributes: `post_id` (another post's field; default: the current post) and `size` (any registered image size; default `large`):
 
-    [hotspot_field name="hotspots" post_id="42" size="full"]
+    [dotnote name="hotspots" post_id="42" size="full"]
 
 The shortcode shows nothing for posts visitors may not see, such as drafts, private or password-protected posts.
 
-= hotspot_field_render() =
+= dotnote_render() =
 
 Renders a field of the post's field groups, or of the current row inside a `have_rows()` loop. Like every render function it returns the markup, so echo it:
 
-    <?php echo hotspot_field_render( 'hotspots' ); ?>
-    <?php echo hotspot_field_render( 'hotspots', 42, 'medium_large' ); ?>
+    <?php echo dotnote_render( 'hotspots' ); ?>
+    <?php echo dotnote_render( 'hotspots', 42, 'medium_large' ); ?>
 
 Arguments: the Hotspot Field's name, the post ID (default: the current post) and the image size (default `large`).
 
-= hotspot_field_render_hotspots() in a repeater =
+= dotnote_render_hotspots() in a repeater =
 
 Renders a list of Hotspots on an image given as an ID, an ACF image array or a URL (`0` renders nothing, hence the `?: 0` for an empty image field). Use it where you already hold the values, for example in a repeater named `rooms` whose rows have their own `photo` and `hotspots`:
 
@@ -78,7 +80,7 @@ Renders a list of Hotspots on an image given as an ID, an ACF image array or a U
     if ( have_rows( 'rooms' ) ) {
         while ( have_rows( 'rooms' ) ) {
             the_row();
-            echo hotspot_field_render_hotspots(
+            echo dotnote_render_hotspots(
                 get_sub_field( 'hotspots' ) ?: array(),
                 get_sub_field( 'photo' ) ?: 0,
                 'large'
@@ -86,17 +88,17 @@ Renders a list of Hotspots on an image given as an ID, an ACF image array or a U
         }
     }
 
-= hotspot_field_render_hotspots() in a block template =
+= dotnote_render_hotspots() in a block template =
 
 In the render template of an ACF block whose fields include `photo` and `hotspots`:
 
     <?php
-    echo hotspot_field_render_hotspots(
+    echo dotnote_render_hotspots(
         get_field( 'hotspots' ) ?: array(),
         get_field( 'photo' ) ?: 0
     );
 
-`hotspot_field_render( 'hotspots' )` works in a block template too.
+`dotnote_render( 'hotspots' )` works in a block template too.
 
 = Reading the value =
 
@@ -116,36 +118,36 @@ The `?: array()` is needed because ACF returns `null`, not an empty list, for a 
 
 = Styling with CSS custom properties =
 
-Set these on `:root`, on `.hotspot-field` or on any ancestor:
+Set these on `:root`, on `.dotnote` or on any ancestor:
 
-* `--hotspot-field-marker-size`: visible marker diameter (default `1.5rem`)
-* `--hotspot-field-marker-color`: marker fill (default `#d63638`)
-* `--hotspot-field-marker-border-color`: marker outline (default `#fff`)
-* `--hotspot-field-marker-hover-scale`: marker growth under the pointer (default `1.15`; `1` turns it off)
-* `--hotspot-field-touch-target`: minimum tappable size (default `44px`)
-* `--hotspot-field-focus-ring-color`: keyboard focus ring (default `#2271b1`)
-* `--hotspot-field-focus-ring-width`: keyboard focus ring width (default `3px`)
-* `--hotspot-field-popover-background`: Popover background (default `#fff`)
-* `--hotspot-field-popover-color`: Popover text colour (default `#1e1e1e`)
-* `--hotspot-field-popover-border`: Popover border (default `1px solid rgb(0 0 0 / 15%)`)
-* `--hotspot-field-popover-radius`: Popover corner radius (default `0.5rem`)
-* `--hotspot-field-popover-shadow`: Popover shadow (default `0 4px 16px rgb(0 0 0 / 20%)`)
-* `--hotspot-field-popover-padding`: Popover padding (default `0.75rem 1rem`)
-* `--hotspot-field-popover-max-width`: Popover maximum width (default `20rem`)
+* `--dotnote-marker-size`: visible marker diameter (default `1.5rem`)
+* `--dotnote-marker-color`: marker fill (default `#d63638`)
+* `--dotnote-marker-border-color`: marker outline (default `#fff`)
+* `--dotnote-marker-hover-scale`: marker growth under the pointer (default `1.15`; `1` turns it off)
+* `--dotnote-touch-target`: minimum tappable size (default `44px`)
+* `--dotnote-focus-ring-color`: keyboard focus ring (default `#2271b1`)
+* `--dotnote-focus-ring-width`: keyboard focus ring width (default `3px`)
+* `--dotnote-popover-background`: Popover background (default `#fff`)
+* `--dotnote-popover-color`: Popover text colour (default `#1e1e1e`)
+* `--dotnote-popover-border`: Popover border (default `1px solid rgb(0 0 0 / 15%)`)
+* `--dotnote-popover-radius`: Popover corner radius (default `0.5rem`)
+* `--dotnote-popover-shadow`: Popover shadow (default `0 4px 16px rgb(0 0 0 / 20%)`)
+* `--dotnote-popover-padding`: Popover padding (default `0.75rem 1rem`)
+* `--dotnote-popover-max-width`: Popover maximum width (default `20rem`)
 
 Example:
 
-    .hotspot-field {
-        --hotspot-field-marker-color: #2271b1;
-        --hotspot-field-marker-size: 2rem;
-        --hotspot-field-popover-radius: 0;
+    .dotnote {
+        --dotnote-marker-color: #2271b1;
+        --dotnote-marker-size: 2rem;
+        --dotnote-popover-radius: 0;
     }
 
-= The hotspotfield:open event =
+= The dotnote:open event =
 
-Before a Popover opens, its marker button dispatches a bubbling, cancelable `hotspotfield:open` event. `event.detail.hotspot` holds the Hotspot (`x`, `y`, `label`, `description`) and `event.detail.button` the button. Call `preventDefault()` to keep the built-in Popover closed and show your own UI instead:
+Before a Popover opens, its marker button dispatches a bubbling, cancelable `dotnote:open` event. `event.detail.hotspot` holds the Hotspot (`x`, `y`, `label`, `description`) and `event.detail.button` the button. Call `preventDefault()` to keep the built-in Popover closed and show your own UI instead:
 
-    document.addEventListener( 'hotspotfield:open', function ( event ) {
+    document.addEventListener( 'dotnote:open', function ( event ) {
         event.preventDefault();
         var name = event.detail.button.textContent.trim();
         showMyDialog( name, event.detail.hotspot.description );
@@ -189,7 +191,7 @@ Yes, in regular field groups. Repeaters and ACF blocks need ACF Pro.
 
 = Which browsers does it support? =
 
-Every browser with the Popover API: all current major browsers. In a browser without it, the frontend script stops at once, so the markers open nothing and the `hotspotfield:open` event never fires.
+Every browser with the Popover API: all current major browsers. In a browser without it, the frontend script stops at once, so the markers open nothing and the `dotnote:open` event never fires.
 
 = What happens if ACF is missing or too old? =
 
@@ -204,7 +206,7 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 == Changelog ==
 
 = 1.0.0 =
-* Initial release: the Hotspot Field type, the `[hotspot_field]` shortcode, `hotspot_field_render()`, `hotspot_field_render_hotspots()`, CSS custom properties and the `hotspotfield:open` event.
+* Initial release: the Hotspot Field type, the `[dotnote]` shortcode, `dotnote_render()`, `dotnote_render_hotspots()`, CSS custom properties and the `dotnote:open` event.
 
 == Upgrade Notice ==
 

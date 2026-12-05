@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `Toms15/hotspot-field-for-acf` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `Toms15/dotnote-for-acf` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

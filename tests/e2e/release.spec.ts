@@ -10,7 +10,7 @@ import { expect, test } from './helpers';
  */
 const root = join( __dirname, '..', '..' );
 const readme = readFileSync( join( root, 'readme.txt' ), 'utf8' );
-const mainFile = readFileSync( join( root, 'hotspot-field-for-acf.php' ), 'utf8' );
+const mainFile = readFileSync( join( root, 'dotnote-for-acf.php' ), 'utf8' );
 
 /**
  * A `Name: value` header of readme.txt or of the main plugin file.
@@ -31,7 +31,7 @@ function sections(): string[] {
 
 test.describe( 'readme.txt', () => {
 	test( 'declares the supported versions and the stable tag', () => {
-		expect( readme.startsWith( '=== Hotspot Field for ACF ===\n' ) ).toBe( true );
+		expect( readme.startsWith( '=== Dotnote for ACF ===\n' ) ).toBe( true );
 		expect( header( readme, 'Requires at least' ) ).toBe( '6.8' );
 		expect( header( readme, 'Tested up to' ) ).toBe( '7.1' );
 		expect( header( readme, 'Requires PHP' ) ).toBe( '8.3' );
@@ -54,6 +54,16 @@ test.describe( 'readme.txt', () => {
 		expect( short.length ).toBeGreaterThan( 0 );
 		expect( short.length ).toBeLessThanOrEqual( 150 );
 		expect( short ).not.toMatch( /^==/ );
+		expect( header( mainFile, 'Description' ) ).toBe( short );
+	} );
+
+	test( 'names the plugin Dotnote for ACF and states it is not affiliated with ACF', () => {
+		expect( header( mainFile, 'Plugin Name' ) ).toBe( 'Dotnote for ACF' );
+		expect( header( mainFile, 'Text Domain' ) ).toBe( 'dotnote-for-acf' );
+		expect( header( readme, 'Tags' ) ).toContain( 'interactive image' );
+		const description = readme.match( /^== Description ==\n([\s\S]*?)(?=^== )/m )?.[ 1 ] ?? '';
+		expect( description.trim().startsWith( 'Dotnote for ACF adds a **Hotspot** field type to Advanced Custom Fields (ACF).' ) ).toBe( true );
+		expect( description ).toContain( 'Dotnote is an independent plugin and is not affiliated with or endorsed by Advanced Custom Fields or WP Engine.' );
 	} );
 
 	test( 'has every section the WordPress.org page needs', () => {
@@ -62,19 +72,19 @@ test.describe( 'readme.txt', () => {
 	} );
 
 	test( 'shows the shortcode and both PHP functions, in a repeater and a block template', () => {
-		expect( readme ).toContain( '[hotspot_field name="hotspots"]' );
-		expect( readme ).toMatch( /\[hotspot_field name="hotspots" post_id="\d+" size="[a-z_]+"\]/ );
-		expect( readme ).toContain( "hotspot_field_render( 'hotspots' )" );
-		expect( readme ).toMatch( /have_rows\( 'rooms' \)[\s\S]*hotspot_field_render_hotspots\(/ );
-		expect( readme ).toMatch( /= hotspot_field_render_hotspots\(\) in a block template =\n[\s\S]*?hotspot_field_render_hotspots\(/ );
+		expect( readme ).toContain( '[dotnote name="hotspots"]' );
+		expect( readme ).toMatch( /\[dotnote name="hotspots" post_id="\d+" size="[a-z_]+"\]/ );
+		expect( readme ).toContain( "dotnote_render( 'hotspots' )" );
+		expect( readme ).toMatch( /have_rows\( 'rooms' \)[\s\S]*dotnote_render_hotspots\(/ );
+		expect( readme ).toMatch( /= dotnote_render_hotspots\(\) in a block template =\n[\s\S]*?dotnote_render_hotspots\(/ );
 		expect( readme ).toContain( "get_field( 'hotspots' ) ?: array()" );
-		expect( readme ).toContain( 'hotspotfield:open' );
-		expect( readme ).toContain( '--hotspot-field-marker-color' );
+		expect( readme ).toContain( 'dotnote:open' );
+		expect( readme ).toContain( '--dotnote-marker-color' );
 	} );
 
 	test( 'lists every CSS custom property of the frontend stylesheet', () => {
-		const css = readFileSync( join( root, 'assets/css/hotspot-field.css' ), 'utf8' );
-		const properties = new Set( [ ...css.matchAll( /var\((--hotspot-field-[a-z-]+)/g ) ].map( ( match ) => match[ 1 ] ) );
+		const css = readFileSync( join( root, 'assets/css/dotnote.css' ), 'utf8' );
+		const properties = new Set( [ ...css.matchAll( /var\((--dotnote-[a-z-]+)/g ) ].map( ( match ) => match[ 1 ] ) );
 		expect( properties.size ).toBeGreaterThan( 0 );
 		for ( const property of properties ) {
 			expect( readme, `readme.txt documents ${ property }` ).toContain( `\`${ property }\`` );
@@ -151,33 +161,33 @@ test.describe( 'distributable zip', () => {
 
 	test.beforeAll( () => {
 		execFileSync( 'bash', [ join( root, 'scripts/build.sh' ), '--zip' ], { cwd: root, stdio: 'ignore' } );
-		files = execFileSync( 'unzip', [ '-Z1', join( root, 'build/hotspot-field-for-acf.zip' ) ], { encoding: 'utf8' } )
+		files = execFileSync( 'unzip', [ '-Z1', join( root, 'build/dotnote-for-acf.zip' ) ], { encoding: 'utf8' } )
 			.split( '\n' )
 			.filter( Boolean );
 	} );
 
-	test( 'holds the plugin in a hotspot-field-for-acf folder', () => {
+	test( 'holds the plugin in a dotnote-for-acf folder', () => {
 		for ( const file of [
-			'hotspot-field-for-acf/hotspot-field-for-acf.php',
-			'hotspot-field-for-acf/readme.txt',
-			'hotspot-field-for-acf/includes/functions.php',
-			'hotspot-field-for-acf/assets/css/hotspot-field.css',
-			'hotspot-field-for-acf/assets/js/hotspot-field.js',
-			'hotspot-field-for-acf/assets/js/editor.js',
+			'dotnote-for-acf/dotnote-for-acf.php',
+			'dotnote-for-acf/readme.txt',
+			'dotnote-for-acf/includes/functions.php',
+			'dotnote-for-acf/assets/css/dotnote.css',
+			'dotnote-for-acf/assets/js/dotnote.js',
+			'dotnote-for-acf/assets/js/editor.js',
 		] ) {
 			expect( files ).toContain( file );
 		}
-		expect( files.every( ( file ) => file.startsWith( 'hotspot-field-for-acf/' ) ) ).toBe( true );
+		expect( files.every( ( file ) => file.startsWith( 'dotnote-for-acf/' ) ) ).toBe( true );
 	} );
 
 	test( 'leaves out development files', () => {
 		const top = new Set( files.map( ( file ) => file.split( '/' )[ 1 ] ).filter( Boolean ) );
-		expect( [ ...top ].sort() ).toEqual( [ 'assets', 'hotspot-field-for-acf.php', 'includes', 'readme.txt' ] );
+		expect( [ ...top ].sort() ).toEqual( [ 'assets', 'dotnote-for-acf.php', 'includes', 'readme.txt' ] );
 	} );
 
 	test( 'ships no placeholder left to fill in', () => {
 		const texts = files.filter( ( file ) => /\.(php|txt|js|css|json|svg)$/.test( file ) );
-		expect( texts ).toContain( 'hotspot-field-for-acf/readme.txt' );
+		expect( texts ).toContain( 'dotnote-for-acf/readme.txt' );
 		for ( const file of texts ) {
 			const text = readFileSync( join( root, 'build', file ), 'utf8' );
 			expect( text, file ).not.toMatch( /[A-Z]+_PLACEHOLDER\b|\.invalid\b/ );
@@ -189,8 +199,8 @@ test.describe( 'distributable zip', () => {
 		// as assets/img/icon-pin.svg, may share a WordPress.org asset's prefix.
 		const wporgNames = readdirSync( join( root, '.wordpress-org' ) );
 		expect( wporgNames.length ).toBeGreaterThan( 0 );
-		expect( files.filter( ( file ) => file.startsWith( 'hotspot-field-for-acf/.wordpress-org/' ) ) ).toEqual( [] );
-		const rootFiles = files.map( ( file ) => file.replace( /^hotspot-field-for-acf\//, '' ) ).filter( ( file ) => file && ! file.includes( '/' ) );
+		expect( files.filter( ( file ) => file.startsWith( 'dotnote-for-acf/.wordpress-org/' ) ) ).toEqual( [] );
+		const rootFiles = files.map( ( file ) => file.replace( /^dotnote-for-acf\//, '' ) ).filter( ( file ) => file && ! file.includes( '/' ) );
 		expect( rootFiles.filter( ( file ) => wporgNames.includes( file ) || /^(icon|banner|screenshot)-[^/]*\.(png|jpe?g|gif|svg)$|^icon\.svg$/.test( file ) ) ).toEqual( [] );
 	} );
 } );

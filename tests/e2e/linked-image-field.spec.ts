@@ -50,7 +50,7 @@ test.describe( 'Linked Image Field', () => {
 	test.beforeAll( () => {
 		const image = ( name: string ): string => `array( 'key' => '${ key( name ) }', 'label' => 'Photo', 'name' => 'photo', 'type' => 'image', 'return_format' => 'id' )`;
 		const hotspots = ( name: string, linked: string ): string =>
-			`array( 'key' => '${ key( name ) }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'hotspot', 'linked_image_field' => '${ linked }' )`;
+			`array( 'key' => '${ key( name ) }', 'label' => 'Hotspots', 'name' => 'hotspots', 'type' => 'dotnote_hotspot', 'linked_image_field' => '${ linked }' )`;
 
 		wpEval( `
 			$result = acf_import_field_group( array(
@@ -66,14 +66,14 @@ test.describe( 'Linked Image Field', () => {
 					array( 'key' => '${ key( 'details' ) }', 'label' => 'Details', 'name' => 'details', 'type' => 'repeater', 'layout' => 'block', 'sub_fields' => array(
 						${ hotspots( 'detail_hotspots', 'photo' ) },
 					) ),
-					array( 'key' => '${ key( 'broken' ) }', 'label' => 'Broken', 'name' => 'broken', 'type' => 'hotspot', 'linked_image_field' => 'no_such_field' ),
+					array( 'key' => '${ key( 'broken' ) }', 'label' => 'Broken', 'name' => 'broken', 'type' => 'dotnote_hotspot', 'linked_image_field' => 'no_such_field' ),
 				),
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			) )['ID'];
 		` );
 
 		for ( const name of Object.keys( images ) as Array< keyof typeof images > ) {
-			images[ name ] = Number( wp( 'media', 'import', 'wp-content/plugins/hotspot-field-for-acf/tests/fixtures/hotspot-photo.jpg', `--title=${ name } ${ suffix }`, '--porcelain' ) );
+			images[ name ] = Number( wp( 'media', 'import', 'wp-content/plugins/dotnote-for-acf/tests/fixtures/hotspot-photo.jpg', `--title=${ name } ${ suffix }`, '--porcelain' ) );
 			// Any size of the attachment: its file name, maybe with a size suffix.
 			const url = wpEval< string >( `$result = wp_get_attachment_url( ${ images[ name ] } );` );
 			const stem = url.replace( /\.jpe?g$/, '' ).replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
@@ -148,7 +148,7 @@ test.describe( 'Linked Image Field', () => {
 		const value = await hotspots.locator( 'input[type="hidden"]' ).inputValue();
 
 		// Survives only as long as the page is not reloaded.
-		await page.evaluate( () => ( ( window as any ).hotspotFieldNoReload = true ) );
+		await page.evaluate( () => ( ( window as any ).dotnoteNoReload = true ) );
 
 		// Removing the image: the message replaces the image, the Hotspots stay.
 		await photo.locator( '.image-wrap' ).hover();
@@ -169,7 +169,7 @@ test.describe( 'Linked Image Field', () => {
 		await expect( hotspots.getByText( NO_IMAGE ) ).toBeHidden();
 		expect( await marker.evaluate( ( node: HTMLElement ) => [ node.style.left, node.style.top ] ) ).toEqual( [ '25%', '50%' ] );
 		await expect( hotspots.locator( 'input[type="hidden"]' ) ).toHaveValue( value );
-		expect( await page.evaluate( () => ( window as any ).hotspotFieldNoReload ) ).toBe( true );
+		expect( await page.evaluate( () => ( window as any ).dotnoteNoReload ) ).toBe( true );
 
 		// The marker sits at the same place on the new image.
 		const imageBox = await ( await loadedImage( hotspots ) ).boundingBox();
@@ -219,7 +219,7 @@ test.describe( 'Linked Image Field', () => {
 		for ( const index of [ 0, 1 ] ) {
 			const room = field( roomRows.nth( index ), 'room_hotspots' );
 			await expectImage( room, images.kitchen );
-			await expect( room.locator( '.hotspot-field-editor__status' ) ).toHaveCount( 1 );
+			await expect( room.locator( '.dotnote-editor__status' ) ).toHaveCount( 1 );
 		}
 
 		// The copy works on its own: a Hotspot added there stays there.

@@ -21,7 +21,7 @@ export const test = base.extend( {
 		// duotone filters) in the content: check the Hotspot Fields' ids.
 		const canvas = page.isClosed() ? null : page.frame( { name: 'editor-canvas' } );
 		if ( canvas ) {
-			await expectUniqueIds( canvas, '.hotspot-field' );
+			await expectUniqueIds( canvas, '.dotnote' );
 		}
 	},
 } );
@@ -160,7 +160,7 @@ export async function openEditor( page: Page, postId: number ): Promise< void > 
 		await metaBoxes.press( 'Enter' );
 		await expect( metaBoxes ).toHaveAttribute( 'aria-expanded', 'true' );
 	}
-	await page.locator( '.acf-field-hotspot' ).first().scrollIntoViewIfNeeded();
+	await page.locator( '.acf-field-dotnote-hotspot' ).first().scrollIntoViewIfNeeded();
 }
 
 /**
@@ -254,7 +254,7 @@ export async function saveBlocked( page: Page ): Promise< void > {
 /**
  * The ACF test blocks registered by `tests/fixtures/hotspot-test-blocks`, one
  * per ACF block version. Each holds an image field `photo` and a Hotspot
- * Field `hotspots` linked to it, and renders it with hotspot_field_render().
+ * Field `hotspots` linked to it, and renders it with dotnote_render().
  */
 export const TEST_BLOCKS = [
 	{ version: 2, name: 'acf/hotspot-test-v2' },
@@ -382,7 +382,7 @@ export function blockPreview( page: Page, index: number ): Locator {
  * @param index Position of the block in the post, from 0.
  */
 export async function blockEditForm( page: Page, index: number ): Promise< Locator > {
-	const field = blockPreview( page, index ).locator( '.acf-field-hotspot' );
+	const field = blockPreview( page, index ).locator( '.acf-field-dotnote-hotspot' );
 	await expect( field ).toHaveCount( 1 );
 	return field;
 }
@@ -408,7 +408,7 @@ export async function selectBlock( page: Page, index: number ): Promise< Locator
 	await blockPreview( page, index ).click( { position: { x: 2, y: 2 } } );
 	await page.evaluate( () => ( window as any ).wp.data.dispatch( 'core/edit-post' ).openGeneralSidebar( 'edit-post/block' ) );
 
-	const field = page.locator( '.block-editor-block-inspector .acf-field-hotspot' );
+	const field = page.locator( '.block-editor-block-inspector .acf-field-dotnote-hotspot' );
 	await expect( field ).toHaveCount( 1 );
 	return field;
 }

@@ -14,7 +14,7 @@ test.describe( 'Without ACF', () => {
 	} );
 
 	test( 'the plugin shows an admin notice instead of breaking the site', async ( { page } ) => {
-		const notice = page.locator( '.notice-error' ).filter( { hasText: 'Hotspot Field for ACF requires Advanced Custom Fields' } );
+		const notice = page.locator( '.notice-error' ).filter( { hasText: 'Dotnote for ACF requires Advanced Custom Fields' } );
 
 		await page.goto( '/wp-admin/plugins.php' );
 		await expect( notice ).toHaveCount( 0 );
@@ -22,7 +22,7 @@ test.describe( 'Without ACF', () => {
 		await acfRow( page ).getByRole( 'link', { name: /^Deactivate/ } ).click();
 
 		await expect( notice ).toBeVisible();
-		await expect( page.locator( 'tr[data-slug="hotspot-field-for-acf"]' ) ).toHaveClass( /\bactive\b/ );
+		await expect( page.locator( 'tr[data-slug="dotnote-for-acf"]' ) ).toHaveClass( /\bactive\b/ );
 
 		const response = await page.goto( '/' );
 		expect( response?.status() ).toBe( 200 );

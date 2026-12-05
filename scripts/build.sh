@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Copies the distributable plugin into build/hotspot-field-for-acf: only files
+# Copies the distributable plugin into build/dotnote-for-acf: only files
 # tracked by git (in their working-tree state), minus everything listed in
 # .distignore. Untracked files never end up in the build.
 #
-# With --zip it also packs that folder into build/hotspot-field-for-acf.zip,
+# With --zip it also packs that folder into build/dotnote-for-acf.zip,
 # ready to upload on a site's Plugins > Add New screen.
 set -euo pipefail
 
@@ -17,7 +17,7 @@ for arg in "$@"; do
 	esac
 done
 
-slug="hotspot-field-for-acf"
+slug="dotnote-for-acf"
 target="build/$slug"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT

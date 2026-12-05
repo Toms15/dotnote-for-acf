@@ -2,7 +2,7 @@
 /**
  * Shared setup for tests that use a Hotspot Field in a field group.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
@@ -58,7 +58,7 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 						'key'                => 'field_hotspot_tests_hotspots',
 						'label'              => 'Hotspots',
 						'name'               => 'hotspots',
-						'type'               => 'hotspot',
+						'type'               => 'dotnote_hotspot',
 						'linked_image_field' => 'photo',
 					),
 				),
@@ -106,7 +106,7 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	 * template, and two rendering through a callback, registered from
 	 * block.json and with acf_register_block_type(). Each holds an image
 	 * field `photo` and a Hotspot Field `hotspots` linked to it, and renders
-	 * it with hotspot_field_render() unless a test picks another entry point
+	 * it with dotnote_render() unless a test picks another entry point
 	 * (see render_blocks()).
 	 *
 	 * @return array<string, array{string}> Block name, by kind of block.
@@ -170,18 +170,18 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	 * @param string        $content Serialized blocks.
 	 * @param callable|null $render  Returns the markup of a test block's
 	 *                               Hotspot Field, inside the block; null
-	 *                               for hotspot_field_render( 'hotspots' ).
+	 *                               for dotnote_render( 'hotspots' ).
 	 * @return string Markup.
 	 */
 	protected function render_blocks( string $content, ?callable $render = null ): string {
 		$filter = static fn ( $markup ) => null === $render ? $markup : $render();
 
-		add_filter( 'hotspot_field_tests_block_markup', $filter );
+		add_filter( 'dotnote_tests_block_markup', $filter );
 
 		try {
 			return do_blocks( $content );
 		} finally {
-			remove_filter( 'hotspot_field_tests_block_markup', $filter );
+			remove_filter( 'dotnote_tests_block_markup', $filter );
 		}
 	}
 

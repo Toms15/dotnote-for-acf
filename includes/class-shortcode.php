@@ -1,17 +1,17 @@
 <?php
 /**
- * The [hotspot_field] shortcode.
+ * The [dotnote] shortcode.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `[hotspot_field name="…" post_id="…" size="…"]` renders a Hotspot Field like
- * hotspot_field_render() does, as long as visitors may see the post it is
+ * `[dotnote name="…" post_id="…" size="…"]` renders a Hotspot Field like
+ * dotnote_render() does, as long as visitors may see the post it is
  * read from.
  */
 final class Shortcode {
@@ -19,7 +19,7 @@ final class Shortcode {
 	/**
 	 * The shortcode tag.
 	 */
-	public const TAG = 'hotspot_field';
+	public const TAG = 'dotnote';
 
 	/**
 	 * Registers the shortcode.

@@ -2,7 +2,7 @@
 /**
  * Tests for the value a Hotspot Field stores and returns.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**

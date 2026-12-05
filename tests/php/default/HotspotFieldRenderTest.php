@@ -2,11 +2,11 @@
 /**
  * Tests for rendering Hotspots on the frontend.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 /**
- * The shortcode, hotspot_field_render() and hotspot_field_render_hotspots().
+ * The shortcode, dotnote_render() and dotnote_render_hotspots().
  */
 class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 
@@ -57,7 +57,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 * percentage position.
 	 */
 	public function test_renders_one_positioned_button_per_hotspot_in_order(): void {
-		$html = hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id );
+		$html = dotnote_render_hotspots( self::HOTSPOTS, $this->image_id );
 
 		$this->assertSame(
 			array(
@@ -88,7 +88,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 * The image comes from WordPress, with the alt text from the media library.
 	 */
 	public function test_renders_the_image_with_its_media_library_alt_text(): void {
-		$image = $this->image( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$image = $this->image( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 
 		$this->assertSame( wp_get_attachment_image_url( $this->image_id, 'large' ), $image->getAttribute( 'src' ) );
 		$this->assertSame( 'A living room', $image->getAttribute( 'alt' ) );
@@ -99,21 +99,21 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 * The image size can be chosen; it defaults to `large`.
 	 */
 	public function test_renders_the_requested_image_size(): void {
-		$this->assertSame( '1024', $this->image( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) )->getAttribute( 'width' ) );
-		$this->assertSame( '150', $this->image( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id, 'thumbnail' ) )->getAttribute( 'width' ) );
+		$this->assertSame( '1024', $this->image( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) )->getAttribute( 'width' ) );
+		$this->assertSame( '150', $this->image( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id, 'thumbnail' ) )->getAttribute( 'width' ) );
 	}
 
 	/**
 	 * The image may be given as an attachment ID, an ACF image array or a URL.
 	 */
 	public function test_accepts_the_image_as_id_array_or_url(): void {
-		$expected = $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) );
+		$expected = $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) );
 
 		$this->assertNotSame( '', $expected );
-		$this->assertSame( $expected, $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, (string) $this->image_id ) ), 'ID as a string' );
-		$this->assertSame( $expected, $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, acf_get_attachment( $this->image_id ) ) ), 'ACF image array' );
-		$this->assertSame( $expected, $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, array( 'id' => $this->image_id ) ) ), 'Array with lowercase id' );
-		$this->assertSame( $expected, $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, wp_get_attachment_url( $this->image_id ) ) ), 'URL' );
+		$this->assertSame( $expected, $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, (string) $this->image_id ) ), 'ID as a string' );
+		$this->assertSame( $expected, $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, acf_get_attachment( $this->image_id ) ) ), 'ACF image array' );
+		$this->assertSame( $expected, $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, array( 'id' => $this->image_id ) ) ), 'Array with lowercase id' );
+		$this->assertSame( $expected, $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, wp_get_attachment_url( $this->image_id ) ) ), 'URL' );
 	}
 
 	/**
@@ -124,7 +124,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 * @param mixed $image Image argument.
 	 */
 	public function test_renders_nothing_without_an_image( $image ): void {
-		$this->assertSame( '', hotspot_field_render_hotspots( self::HOTSPOTS, $image ) );
+		$this->assertSame( '', dotnote_render_hotspots( self::HOTSPOTS, $image ) );
 	}
 
 	/**
@@ -156,15 +156,15 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 			)
 		);
 
-		$this->assertSame( '', hotspot_field_render_hotspots( self::HOTSPOTS, $post_id ) );
-		$this->assertSame( '', hotspot_field_render_hotspots( self::HOTSPOTS, $document_id ) );
+		$this->assertSame( '', dotnote_render_hotspots( self::HOTSPOTS, $post_id ) );
+		$this->assertSame( '', dotnote_render_hotspots( self::HOTSPOTS, $document_id ) );
 	}
 
 	/**
 	 * Without Hotspots the image is still rendered, with no buttons.
 	 */
 	public function test_renders_the_image_alone_without_hotspots(): void {
-		$html = hotspot_field_render_hotspots( array(), $this->image_id );
+		$html = dotnote_render_hotspots( array(), $this->image_id );
 
 		$this->assertNotNull( $this->image( $html ) );
 		$this->assertSame( array(), $this->buttons( $html ) );
@@ -175,7 +175,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 * positions that are not numbers never reach the markup.
 	 */
 	public function test_output_is_escaped(): void {
-		$html = hotspot_field_render_hotspots(
+		$html = dotnote_render_hotspots(
 			array(
 				array(
 					'x'     => 10,
@@ -205,21 +205,21 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * The shortcode, hotspot_field_render() and hotspot_field_render_hotspots()
+	 * The shortcode, dotnote_render() and dotnote_render_hotspots()
 	 * produce identical markup for a field in a field group.
 	 */
 	public function test_all_entry_points_produce_identical_markup(): void {
 		$post_id = $this->create_post_with_hotspots( self::HOTSPOTS );
 
-		$expected = hotspot_field_render_hotspots( get_field( 'hotspots', $post_id ), $this->image_id );
+		$expected = dotnote_render_hotspots( get_field( 'hotspots', $post_id ), $this->image_id );
 
 		$this->assertCount( 3, $this->buttons( $expected ) );
-		$this->assertSame( $this->comparable( $expected ), $this->comparable( hotspot_field_render( 'hotspots', $post_id ) ) );
-		$this->assertSame( $this->comparable( $expected ), $this->comparable( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) ) );
+		$this->assertSame( $this->comparable( $expected ), $this->comparable( dotnote_render( 'hotspots', $post_id ) ) );
+		$this->assertSame( $this->comparable( $expected ), $this->comparable( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) ) );
 	}
 
 	/**
-	 * Without a post ID, the shortcode and hotspot_field_render() use the
+	 * Without a post ID, the shortcode and dotnote_render() use the
 	 * current post.
 	 */
 	public function test_entry_points_default_to_the_current_post(): void {
@@ -230,22 +230,22 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$this->assertTrue( have_posts() );
 		the_post();
 
-		$expected = $this->without_loading_hints( $this->comparable( hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id ) ) );
+		$expected = $this->without_loading_hints( $this->comparable( dotnote_render_hotspots( self::HOTSPOTS, $this->image_id ) ) );
 
-		$this->assertSame( $expected, $this->without_loading_hints( $this->comparable( hotspot_field_render( 'hotspots' ) ) ) );
-		$this->assertSame( $expected, $this->without_loading_hints( $this->comparable( do_shortcode( '[hotspot_field name="hotspots"]' ) ) ) );
+		$this->assertSame( $expected, $this->without_loading_hints( $this->comparable( dotnote_render( 'hotspots' ) ) ) );
+		$this->assertSame( $expected, $this->without_loading_hints( $this->comparable( do_shortcode( '[dotnote name="hotspots"]' ) ) ) );
 	}
 
 	/**
-	 * The size can be passed to the shortcode and to hotspot_field_render().
+	 * The size can be passed to the shortcode and to dotnote_render().
 	 */
 	public function test_entry_points_pass_the_image_size(): void {
 		$post_id  = $this->create_post_with_hotspots( self::HOTSPOTS );
-		$expected = hotspot_field_render_hotspots( self::HOTSPOTS, $this->image_id, 'medium' );
+		$expected = dotnote_render_hotspots( self::HOTSPOTS, $this->image_id, 'medium' );
 
 		$this->assertSame( '300', $this->image( $expected )->getAttribute( 'width' ) );
-		$this->assertSame( $this->comparable( $expected ), $this->comparable( hotspot_field_render( 'hotspots', $post_id, 'medium' ) ) );
-		$this->assertSame( $this->comparable( $expected ), $this->comparable( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d" size="medium"]', $post_id ) ) ) );
+		$this->assertSame( $this->comparable( $expected ), $this->comparable( dotnote_render( 'hotspots', $post_id, 'medium' ) ) );
+		$this->assertSame( $this->comparable( $expected ), $this->comparable( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d" size="medium"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -255,8 +255,8 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$post_id = self::factory()->post->create();
 		$this->save_hotspots( $post_id, self::HOTSPOTS );
 
-		$this->assertSame( '', hotspot_field_render( 'hotspots', $post_id ) );
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertSame( '', dotnote_render( 'hotspots', $post_id ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) );
 	}
 
 	/**
@@ -264,7 +264,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	 */
 	public function test_entry_points_render_the_image_alone_without_hotspots(): void {
 		$post_id = $this->create_post_with_hotspots( array() );
-		$html    = hotspot_field_render( 'hotspots', $post_id );
+		$html    = dotnote_render( 'hotspots', $post_id );
 
 		$this->assertNotNull( $this->image( $html ) );
 		$this->assertSame( array(), $this->buttons( $html ) );
@@ -278,18 +278,18 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$post_id = self::factory()->post->create();
 		update_field( 'field_hotspot_tests_photo', $this->image_id, $post_id );
 
-		$expected = hotspot_field_render_hotspots( array(), $this->image_id );
+		$expected = dotnote_render_hotspots( array(), $this->image_id );
 
 		$this->assertNotNull( $this->image( $expected ) );
-		$this->assertSame( $expected, hotspot_field_render( 'hotspots', $post_id ) );
-		$this->assertSame( $expected, do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertSame( $expected, dotnote_render( 'hotspots', $post_id ) );
+		$this->assertSame( $expected, do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) );
 	}
 
 	/**
 	 * A Hotspot without a Label is still named, after its place in the list.
 	 */
 	public function test_hotspot_without_a_label_is_named_after_its_position(): void {
-		$html = hotspot_field_render_hotspots(
+		$html = dotnote_render_hotspots(
 			array(
 				self::HOTSPOTS[0],
 				array(
@@ -310,7 +310,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	public function test_shortcode_renders_another_published_post(): void {
 		$post_id = $this->create_post_with_hotspots( self::HOTSPOTS );
 
-		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -323,7 +323,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	public function test_shortcode_renders_nothing_for_a_non_public_post( array $post_data ): void {
 		$post_id = $this->create_post_with_hotspots( self::HOTSPOTS, $post_data );
 
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) );
 	}
 
 	/**
@@ -349,8 +349,8 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$post_id         = $this->create_post_with_hotspots( self::HOTSPOTS, array( 'post_status' => 'draft' ) );
 		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates rendering inside the post.
 
-		$this->assertCount( 3, $this->buttons( do_shortcode( '[hotspot_field name="hotspots"]' ) ) );
-		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( '[dotnote name="hotspots"]' ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -362,8 +362,8 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$post_id = $this->create_post_with_hotspots( self::HOTSPOTS, array( 'post_status' => 'draft' ) );
 		$this->go_to_preview( $post_id );
 
-		$this->assertCount( 3, $this->buttons( do_shortcode( '[hotspot_field name="hotspots"]' ) ) );
-		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( '[dotnote name="hotspots"]' ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -376,7 +376,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$this->assertIsInt( $revision_id );
 		$GLOBALS['post'] = get_post( $revision_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates a current post that is a revision.
 
-		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%d"]', $post_id ) ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -387,7 +387,7 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$post_id         = $this->create_post_with_hotspots( self::HOTSPOTS, array( 'post_password' => 'secret' ) );
 		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates rendering inside the post.
 
-		$this->assertSame( '', do_shortcode( '[hotspot_field name="hotspots"]' ) );
+		$this->assertSame( '', do_shortcode( '[dotnote name="hotspots"]' ) );
 	}
 
 	/**
@@ -402,12 +402,12 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 		$protected_id    = $this->create_post_with_hotspots( self::HOTSPOTS, array( 'post_password' => 'secret' ) );
 		$GLOBALS['post'] = get_post( $protected_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates rendering on the protected post's page.
 
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%s"]', $post_id ) ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%s"]', $post_id ) ) );
 
 		$public_id       = $this->create_post_with_hotspots( self::HOTSPOTS );
 		$GLOBALS['post'] = get_post( $public_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates rendering on a public post's page.
 
-		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[hotspot_field name="hotspots" post_id="%s"]', $post_id ) ) ) );
+		$this->assertCount( 3, $this->buttons( do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%s"]', $post_id ) ) ) );
 	}
 
 	/**
@@ -428,10 +428,10 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	public function test_entry_points_render_nothing_for_other_fields(): void {
 		$post_id = $this->create_post_with_hotspots( self::HOTSPOTS );
 
-		$this->assertSame( '', hotspot_field_render( 'photo', $post_id ) );
-		$this->assertSame( '', hotspot_field_render( 'no_such_field', $post_id ) );
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field name="no_such_field" post_id="%d"]', $post_id ) ) );
-		$this->assertSame( '', do_shortcode( sprintf( '[hotspot_field post_id="%d"]', $post_id ) ) );
+		$this->assertSame( '', dotnote_render( 'photo', $post_id ) );
+		$this->assertSame( '', dotnote_render( 'no_such_field', $post_id ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote name="no_such_field" post_id="%d"]', $post_id ) ) );
+		$this->assertSame( '', do_shortcode( sprintf( '[dotnote post_id="%d"]', $post_id ) ) );
 	}
 
 	/**

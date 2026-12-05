@@ -2,10 +2,10 @@
 /**
  * Hotspot value: the canonical list of Hotspots.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 

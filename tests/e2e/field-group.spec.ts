@@ -46,7 +46,7 @@ test.describe( 'Hotspot Field in a field group', () => {
 
 		await page.reload();
 		const savedField = page.locator( '.acf-field-object' ).first();
-		await expect( savedField.locator( '.acf-field-setting-type select' ) ).toHaveValue( 'hotspot' );
+		await expect( savedField.locator( '.acf-field-setting-type select' ) ).toHaveValue( 'dotnote_hotspot' );
 
 		await savedField.locator( '.edit-field' ).first().click();
 		await expect( savedField.getByLabel( 'Linked Image Field' ) ).toHaveValue( 'photo' );

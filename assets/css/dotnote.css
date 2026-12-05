@@ -1,0 +1,126 @@
+/*
+ * Dotnote for ACF: frontend styles. Places each Hotspot's button over
+ * the image at its percentage position and styles the Popover it opens.
+ *
+ * Themes adjust the look through custom properties, set on `:root`, on
+ * `.dotnote` or on any ancestor:
+ *
+ * --dotnote-marker-size          Visible marker diameter (default 1.5rem).
+ * --dotnote-marker-color         Marker fill (default #d63638).
+ * --dotnote-marker-border-color  Marker outline (default #fff).
+ * --dotnote-marker-hover-scale   Marker growth under the pointer (default 1.15; 1 turns it off).
+ * --dotnote-touch-target         Minimum tappable size (default 44px).
+ * --dotnote-focus-ring-color     Keyboard focus ring (default #2271b1).
+ * --dotnote-focus-ring-width     Keyboard focus ring width (default 3px).
+ * --dotnote-popover-background   Popover background (default #fff).
+ * --dotnote-popover-color        Popover text colour (default #1e1e1e).
+ * --dotnote-popover-border       Popover border (default 1px solid rgb(0 0 0 / 15%)).
+ * --dotnote-popover-radius       Popover corner radius (default 0.5rem).
+ * --dotnote-popover-shadow       Popover shadow (default 0 4px 16px rgb(0 0 0 / 20%)).
+ * --dotnote-popover-padding      Popover padding (default 0.75rem 1rem).
+ * --dotnote-popover-max-width    Popover maximum width (default 20rem).
+ */
+.dotnote {
+	display: inline-block;
+	position: relative;
+	max-width: 100%;
+	line-height: 0;
+}
+
+.dotnote > img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+/* The button is the touch target; the visible marker is drawn inside it. */
+.dotnote__hotspot {
+	position: absolute;
+	box-sizing: border-box;
+	width: max(var(--dotnote-touch-target, 44px), var(--dotnote-marker-size, 1.5rem));
+	height: max(var(--dotnote-touch-target, 44px), var(--dotnote-marker-size, 1.5rem));
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+	transform: translate(-50%, -50%);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.dotnote__hotspot::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	box-sizing: border-box;
+	width: var(--dotnote-marker-size, 1.5rem);
+	height: var(--dotnote-marker-size, 1.5rem);
+	border: 2px solid var(--dotnote-marker-border-color, #fff);
+	border-radius: 50%;
+	background: var(--dotnote-marker-color, #d63638);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+	transform: translate(-50%, -50%);
+}
+
+@media (hover: hover) {
+	.dotnote__hotspot:hover::before {
+		transform: translate(-50%, -50%) scale(var(--dotnote-marker-hover-scale, 1.15));
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.dotnote__hotspot::before {
+		transition: transform 0.15s ease-out;
+	}
+}
+
+.dotnote__hotspot:focus {
+	outline: none;
+}
+
+.dotnote__hotspot:focus-visible {
+	outline: var(--dotnote-focus-ring-width, 3px) solid var(--dotnote-focus-ring-color, #2271b1);
+	outline-offset: 2px;
+}
+
+.dotnote__label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.dotnote__popover {
+	box-sizing: border-box;
+	max-width: min(var(--dotnote-popover-max-width, 20rem), calc(100vw - 16px));
+	max-height: calc(100vh - 16px);
+	padding: var(--dotnote-popover-padding, 0.75rem 1rem);
+	overflow: auto;
+	border: var(--dotnote-popover-border, 1px solid rgb(0 0 0 / 15%));
+	border-radius: var(--dotnote-popover-radius, 0.5rem);
+	background: var(--dotnote-popover-background, #fff);
+	box-shadow: var(--dotnote-popover-shadow, 0 4px 16px rgb(0 0 0 / 20%));
+	color: var(--dotnote-popover-color, #1e1e1e);
+	line-height: 1.5;
+	text-align: start;
+}
+
+.dotnote__popover-label,
+.dotnote__popover-description {
+	margin: 0;
+}
+
+.dotnote__popover-label {
+	font-weight: 700;
+}
+
+.dotnote__popover-description {
+	margin-top: 0.25em;
+}

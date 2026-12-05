@@ -6,7 +6,7 @@ import { expect, test } from './helpers';
  * checked: response bodies are never read, so a regression cannot leak the
  * licence key into test output.
  */
-const pluginUrl = '/wp-content/plugins/hotspot-field-for-acf/';
+const pluginUrl = '/wp-content/plugins/dotnote-for-acf/';
 
 test.describe( 'Development environment', () => {
 	for ( const path of [ '.env', '%2eenv', 'includes/../.env', '.git/config', '.wp-env.json', '.wp-env-plugins/advanced-custom-fields-pro/acf.php' ] ) {

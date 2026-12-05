@@ -2,10 +2,10 @@
 /**
  * The Hotspot Field ACF field type.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
-namespace HotspotFieldForAcf;
+namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,14 +18,14 @@ class Hotspot_Field extends \acf_field {
 	/**
 	 * Handle of the editor script and stylesheet.
 	 */
-	private const EDITOR_HANDLE = 'hotspot-field-for-acf-editor';
+	private const EDITOR_HANDLE = 'dotnote-for-acf-editor';
 
 	/**
 	 * Sets the field type's identity and default settings.
 	 */
 	public function initialize(): void {
-		$this->name     = 'hotspot';
-		$this->label    = __( 'Hotspot', 'hotspot-field-for-acf' );
+		$this->name     = 'dotnote_hotspot';
+		$this->label    = __( 'Hotspot', 'dotnote-for-acf' );
 		$this->category = 'content';
 		$this->defaults = array(
 			'linked_image_field' => '',
@@ -41,8 +41,8 @@ class Hotspot_Field extends \acf_field {
 		acf_render_field_setting(
 			$field,
 			array(
-				'label'        => __( 'Linked Image Field', 'hotspot-field-for-acf' ),
-				'instructions' => __( 'The field name (not the label) of the image field whose image the Hotspots are placed on.', 'hotspot-field-for-acf' ),
+				'label'        => __( 'Linked Image Field', 'dotnote-for-acf' ),
+				'instructions' => __( 'The field name (not the label) of the image field whose image the Hotspots are placed on.', 'dotnote-for-acf' ),
 				'type'         => 'text',
 				'name'         => 'linked_image_field',
 			)
@@ -58,11 +58,11 @@ class Hotspot_Field extends \acf_field {
 	 */
 	public function render_field( $field ): void {
 		printf(
-			'<div class="hotspot-field-editor" data-linked-image-field="%1$s"><input type="hidden" class="hotspot-field-editor__value" name="%2$s" value="%3$s" /><p class="hotspot-field-editor__instructions">%4$s</p><p class="hotspot-field-editor__message" role="status"></p><div class="hotspot-field-editor__canvas" hidden></div><ol class="hotspot-field-editor__list"></ol></div>',
+			'<div class="dotnote-editor" data-linked-image-field="%1$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
 			esc_attr( $field['linked_image_field'] ?? '' ),
 			esc_attr( $field['name'] ),
 			esc_attr( (string) wp_json_encode( Hotspot_Value::normalize( $field['value'] ?? array() ) ) ),
-			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'hotspot-field-for-acf' )
+			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'dotnote-for-acf' )
 		);
 	}
 
@@ -87,32 +87,32 @@ class Hotspot_Field extends \acf_field {
 
 		wp_localize_script(
 			self::EDITOR_HANDLE,
-			'hotspotFieldEditor',
+			'dotnoteEditor',
 			array(
-				'imageAlt'     => __( 'Image to place Hotspots on', 'hotspot-field-for-acf' ),
+				'imageAlt'     => __( 'Image to place Hotspots on', 'dotnote-for-acf' ),
 				/* translators: %d: position of the Hotspot in the list, starting at 1. */
-				'hotspot'      => __( 'Hotspot %d', 'hotspot-field-for-acf' ),
-				'label'        => __( 'Label', 'hotspot-field-for-acf' ),
-				'description'  => __( 'Description', 'hotspot-field-for-acf' ),
-				'missingLabel' => __( 'This Hotspot needs a Label.', 'hotspot-field-for-acf' ),
-				'up'           => __( 'Up', 'hotspot-field-for-acf' ),
-				'down'         => __( 'Down', 'hotspot-field-for-acf' ),
-				'removeText'   => __( 'Remove', 'hotspot-field-for-acf' ),
+				'hotspot'      => __( 'Hotspot %d', 'dotnote-for-acf' ),
+				'label'        => __( 'Label', 'dotnote-for-acf' ),
+				'description'  => __( 'Description', 'dotnote-for-acf' ),
+				'missingLabel' => __( 'This Hotspot needs a Label.', 'dotnote-for-acf' ),
+				'up'           => __( 'Up', 'dotnote-for-acf' ),
+				'down'         => __( 'Down', 'dotnote-for-acf' ),
+				'removeText'   => __( 'Remove', 'dotnote-for-acf' ),
 				/* translators: %s: name of the Hotspot, such as "Hotspot 1: Lamp". */
-				'moveUp'       => __( 'Move %s up', 'hotspot-field-for-acf' ),
+				'moveUp'       => __( 'Move %s up', 'dotnote-for-acf' ),
 				/* translators: %s: name of the Hotspot, such as "Hotspot 1: Lamp". */
-				'moveDown'     => __( 'Move %s down', 'hotspot-field-for-acf' ),
+				'moveDown'     => __( 'Move %s down', 'dotnote-for-acf' ),
 				/* translators: %s: name of the Hotspot, such as "Hotspot 1: Lamp". */
-				'remove'       => __( 'Remove %s', 'hotspot-field-for-acf' ),
+				'remove'       => __( 'Remove %s', 'dotnote-for-acf' ),
 				/* translators: 1: name of the Hotspot, such as "Hotspot 1: Lamp"; 2: distance from the image's left edge, such as "51%"; 3: distance from its top edge. */
-				'position'     => __( '%1$s, %2$s across, %3$s down', 'hotspot-field-for-acf' ),
+				'position'     => __( '%1$s, %2$s across, %3$s down', 'dotnote-for-acf' ),
 				/* translators: 1: name the Hotspot had before it moved, such as "Hotspot 3: Lamp"; 2: its new place in the list; 3: number of Hotspots. */
-				'reordered'    => __( '%1$s moved to position %2$s of %3$s.', 'hotspot-field-for-acf' ),
+				'reordered'    => __( '%1$s moved to position %2$s of %3$s.', 'dotnote-for-acf' ),
 				/* translators: %s: name of the removed Hotspot, such as "Hotspot 1: Lamp". */
-				'removed'      => __( '%s removed.', 'hotspot-field-for-acf' ),
+				'removed'      => __( '%s removed.', 'dotnote-for-acf' ),
 				/* translators: %s: label of the Linked Image Field, such as "Photo". */
-				'noImage'      => __( 'No image chosen yet. Choose an image in the “%s” field to place Hotspots on it.', 'hotspot-field-for-acf' ),
-				'notFound'     => __( 'Linked Image Field not found. Ask the site builder to check which image field this Hotspot Field is linked to.', 'hotspot-field-for-acf' ),
+				'noImage'      => __( 'No image chosen yet. Choose an image in the “%s” field to place Hotspots on it.', 'dotnote-for-acf' ),
+				'notFound'     => __( 'Linked Image Field not found. Ask the site builder to check which image field this Hotspot Field is linked to.', 'dotnote-for-acf' ),
 			)
 		);
 	}
@@ -147,12 +147,12 @@ class Hotspot_Field extends \acf_field {
 			$field_label = trim( (string) ( $field['label'] ?? '' ) );
 
 			if ( '' === $field_label ) {
-				return __( 'Add at least one Hotspot.', 'hotspot-field-for-acf' );
+				return __( 'Add at least one Hotspot.', 'dotnote-for-acf' );
 			}
 
 			return sprintf(
 				/* translators: %s: label of the Hotspot Field. */
-				__( 'Add at least one Hotspot to %s.', 'hotspot-field-for-acf' ),
+				__( 'Add at least one Hotspot to %s.', 'dotnote-for-acf' ),
 				$field_label
 			);
 		}
@@ -170,7 +170,7 @@ class Hotspot_Field extends \acf_field {
 
 		return sprintf(
 			/* translators: %s: number of the Hotspot in the list, or a list of numbers, such as "1, 3, and 4". */
-			_n( 'Hotspot %s needs a Label.', 'Hotspots %s need a Label.', count( $without_label ), 'hotspot-field-for-acf' ),
+			_n( 'Hotspot %s needs a Label.', 'Hotspots %s need a Label.', count( $without_label ), 'dotnote-for-acf' ),
 			wp_sprintf( '%l', $without_label )
 		);
 	}

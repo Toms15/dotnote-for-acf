@@ -199,7 +199,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 
-# Walks the owner through publishing Hotspot Field for ACF on WordPress.org.
+# Walks the owner through publishing Dotnote for ACF on WordPress.org.
 #
 #   bash scripts/wporg-wizard.sh submit    build the zip and submit it for review
 #   bash scripts/wporg-wizard.sh release   after approval: SVN credentials into
@@ -211,8 +211,8 @@ finish() {
 # it finds the tag already on origin and offers to re-run that deploy.
 # Nothing is written to .env: the SVN password goes only to GitHub.
 
-REPO="Toms15/hotspot-field-for-acf"
-SLUG="hotspot-field-for-acf"
+REPO="Toms15/dotnote-for-acf"
+SLUG="dotnote-for-acf"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 ZIP="build/$SLUG.zip"
 ENV_SETTINGS="https://github.com/$REPO/settings/environments"
@@ -321,7 +321,7 @@ preflight() {
 
 submit_phase() {
 TOTAL_STAGES=3
-banner "Hotspot Field for ACF · submit to WordPress.org"
+banner "Dotnote for ACF · submit to WordPress.org"
 
 stage "Build the $VERSION zip"
 say "We build the distributable from main, the file WordPress.org reviews."
@@ -361,7 +361,7 @@ finish
 
 release_phase() {
 TOTAL_STAGES=6
-banner "Hotspot Field for ACF · release $VERSION on WordPress.org"
+banner "Dotnote for ACF · release $VERSION on WordPress.org"
 
 stage "Check the plugin is approved"
 say "Approval creates the plugin's SVN repository."

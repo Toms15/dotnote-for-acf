@@ -2,7 +2,7 @@
 /**
  * Public API: template functions for rendering Hotspot Fields.
  *
- * @package HotspotFieldForAcf
+ * @package Dotnote
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Renders Hotspots on an image: the image with one button per Hotspot.
  *
- * Use it where hotspot_field_render() cannot find the field on its own, such
+ * Use it where dotnote_render() cannot find the field on its own, such
  * as a repeater row or a block template. Returns the markup; echo it.
  *
  * @param array            $hotspots A Hotspot Field's value.
@@ -18,8 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * @param string           $size     Image size. Default 'large'.
  * @return string Markup, or an empty string when there is no image.
  */
-function hotspot_field_render_hotspots( array $hotspots, int|array|string $image, string $size = 'large' ): string {
-	return HotspotFieldForAcf\Renderer::render( $hotspots, $image, $size );
+function dotnote_render_hotspots( array $hotspots, int|array|string $image, string $size = 'large' ): string {
+	return Dotnote\Renderer::render( $hotspots, $image, $size );
 }
 
 /**
@@ -38,8 +38,8 @@ function hotspot_field_render_hotspots( array $hotspots, int|array|string $image
  * @param string   $size    Image size. Default 'large'.
  * @return string Markup, or an empty string when there is nothing to render.
  */
-function hotspot_field_render( string $name, ?int $post_id = null, string $size = 'large' ): string {
-	$resolved = HotspotFieldForAcf\Field_Resolver::resolve( $name, $post_id );
+function dotnote_render( string $name, ?int $post_id = null, string $size = 'large' ): string {
+	$resolved = Dotnote\Field_Resolver::resolve( $name, $post_id );
 
-	return null === $resolved ? '' : HotspotFieldForAcf\Field_Resolver::render( $resolved, $size );
+	return null === $resolved ? '' : Dotnote\Field_Resolver::render( $resolved, $size );
 }
