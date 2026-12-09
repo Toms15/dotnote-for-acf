@@ -7,7 +7,11 @@
 ![WordPress 6.8+](https://img.shields.io/badge/WordPress-6.8%2B-21759b.svg)
 ![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4.svg)
 ![ACF 6.6+](https://img.shields.io/badge/ACF-6.6%2B-00a0d2.svg)
-<!-- WordPress.org: add the plugin page link and its badges (version, active installs, rating) here once the plugin is approved (#13). -->
+[![WordPress.org plugin version](https://img.shields.io/wordpress/plugin/v/dotnote-for-acf.svg)](https://wordpress.org/plugins/dotnote-for-acf/)
+[![WordPress.org active installs](https://img.shields.io/wordpress/plugin/installs/dotnote-for-acf.svg)](https://wordpress.org/plugins/dotnote-for-acf/)
+[![WordPress.org rating](https://img.shields.io/wordpress/plugin/rating/dotnote-for-acf.svg)](https://wordpress.org/plugins/dotnote-for-acf/)
+
+Get it from the WordPress.org plugin directory: <https://wordpress.org/plugins/dotnote-for-acf/>
 
 An [Advanced Custom Fields](https://www.advancedcustomfields.com/) field type that lets editors mark points of interest (**Hotspots**) on an image, and lets visitors open each one to read about it. Use it to mark products in a room, parts of a machine or places on a map: editors click on the image to add a Hotspot with a Label and an optional Description, and visitors see one marker per Hotspot that opens a **Popover**.
 
@@ -48,13 +52,10 @@ Without a compatible ACF version the plugin does nothing except show an admin no
 
 ## Installation
 
-<!-- WordPress.org: once the plugin is approved (#13), make "Plugins > Add New Plugin, search for Dotnote for ACF" the first installation option. -->
-
 1. Install and activate Advanced Custom Fields (or ACF Pro) 6.6 or later.
-2. Get the plugin zip: download `dotnote-for-acf.zip` from the [GitHub releases](https://github.com/Toms15/dotnote-for-acf/releases) once one is published, or build it from a clone with `npm install && npm run zip` (it lands in `build/dotnote-for-acf.zip`).
-3. Upload it on the Plugins > Add New Plugin > Upload Plugin screen and activate it.
+2. On the Plugins > Add New Plugin screen, search for "Dotnote for ACF", then install and activate it.
 
-The plugin is awaiting approval on WordPress.org; once listed, it can be installed from the Plugins screen directly.
+To install it by hand instead, get the plugin zip, either the [WordPress.org download](https://downloads.wordpress.org/plugin/dotnote-for-acf.zip) or one built from a clone with `npm install && npm run zip` (it lands in `build/dotnote-for-acf.zip`), then upload it on the Plugins > Add New Plugin > Upload Plugin screen and activate it.
 
 ## Quick start
 
