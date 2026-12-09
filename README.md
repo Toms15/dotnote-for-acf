@@ -55,7 +55,7 @@ Without a compatible ACF version the plugin does nothing except show an admin no
 1. Install and activate Advanced Custom Fields (or ACF Pro) 6.6 or later.
 2. On the Plugins > Add New Plugin screen, search for "Dotnote for ACF", then install and activate it.
 
-To install it by hand instead, get the plugin zip, either the [WordPress.org download](https://downloads.wordpress.org/plugin/dotnote-for-acf.zip) or one built from a clone with `npm install && npm run zip` (it lands in `build/dotnote-for-acf.zip`), then upload it on the Plugins > Add New Plugin > Upload Plugin screen and activate it.
+To install it by hand instead, get the plugin zip: either the [WordPress.org download](https://downloads.wordpress.org/plugin/dotnote-for-acf.zip) or one built from a clone with `npm install && npm run zip` (it lands in `build/dotnote-for-acf.zip`). Then upload it on the Plugins > Add New Plugin > Upload Plugin screen and activate it.
 
 ## Quick start
 
