@@ -33,7 +33,7 @@ test.describe( 'readme.txt', () => {
 	test( 'declares the supported versions and the stable tag', () => {
 		expect( readme.startsWith( '=== Dotnote for ACF ===\n' ) ).toBe( true );
 		expect( header( readme, 'Requires at least' ) ).toBe( '6.8' );
-		expect( header( readme, 'Tested up to' ) ).toBe( '7.1' );
+		expect( header( readme, 'Tested up to' ) ).toBe( '7.2' );
 		expect( header( readme, 'Requires PHP' ) ).toBe( '8.3' );
 		expect( header( readme, 'Stable tag' ) ).toBe( '1.0.0' );
 		expect( header( readme, 'License' ) ).toBe( 'GPLv2 or later' );
