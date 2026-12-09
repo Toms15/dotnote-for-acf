@@ -250,7 +250,7 @@ test.describe( 'Frontend Popover', () => {
 		// Room above the page lets the scroll put the button's bottom edge on
 		// the viewport's bottom edge, whatever the theme's layout above it.
 		// The page scrolls by whole pixels, so a button whose edge falls on a
-		// fraction of a pixel stops up to a pixel short of it.
+		// fraction of a pixel stops within a pixel of it, on either side.
 		await page.addStyleTag( { content: 'body { padding-top: 100vh !important; }' } );
 		const rug = hotspot( page, 'Rug' );
 		await rug.button.evaluate( ( element ) => element.scrollIntoView( { block: 'end', behavior: 'instant' } ) );
