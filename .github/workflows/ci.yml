@@ -162,6 +162,10 @@ jobs:
           fi
         env:
           ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
+      - name: Show the WordPress version
+        # "core": null is the latest release; the log records which one, to
+        # match against readme.txt's Tested up to.
+        run: npx wp-env run cli wp core version
       - name: Check the PHP version WordPress runs on
         run: |
           npx wp-env run cli php -r 'echo "PHP ", PHP_VERSION, PHP_EOL; exit( str_starts_with( PHP_VERSION, "8.3." ) ? 0 : 1 );'
