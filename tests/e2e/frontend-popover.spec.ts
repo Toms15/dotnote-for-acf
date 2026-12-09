@@ -249,13 +249,15 @@ test.describe( 'Frontend Popover', () => {
 		// A button at the bottom of the viewport opens its Popover above it.
 		// Room above the page lets the scroll put the button's bottom edge on
 		// the viewport's bottom edge, whatever the theme's layout above it.
+		// The page scrolls by whole pixels, so a button whose edge falls on a
+		// fraction of a pixel stops up to a pixel short of it.
 		await page.addStyleTag( { content: 'body { padding-top: 100vh !important; }' } );
 		const rug = hotspot( page, 'Rug' );
 		await rug.button.evaluate( ( element ) => element.scrollIntoView( { block: 'end', behavior: 'instant' } ) );
 		await expect.poll( async () => {
 			const box = ( await rug.button.boundingBox() )!;
-			return box.y + box.height;
-		} ).toBeCloseTo( 640, 0 );
+			return Math.abs( box.y + box.height - 640 );
+		} ).toBeLessThanOrEqual( 1 );
 		await rug.button.press( 'Enter' );
 		await expect( rug.popover ).toBeVisible();
 		await expectInsideViewportNear( page, rug.popover, rug.button );
