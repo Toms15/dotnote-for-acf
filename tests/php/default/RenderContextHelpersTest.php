@@ -91,12 +91,29 @@ class RenderContextHelpersTest extends Hotspot_Field_Test_Case {
 	public function test_second_preview_restores_the_original_user(): void {
 		$visitor_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		wp_set_current_user( $visitor_id );
+		$first_id  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$second_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		update_field( 'field_render_context_items', array( array( 'field_render_context_item_text' => 'First' ) ), $first_id );
+		update_field( 'field_render_context_items', array( array( 'field_render_context_item_text' => 'Second' ) ), $second_id );
 
-		$this->go_to_preview( self::factory()->post->create( array( 'post_status' => 'draft' ) ) );
-		$this->go_to_preview( self::factory()->post->create( array( 'post_status' => 'draft' ) ) );
+		$this->go_to_preview( $first_id );
+		$this->assertNotSame( $visitor_id, get_current_user_id(), 'The first preview logged an editor in.' );
+		$this->go_to_preview( $second_id );
 		$this->end_render_contexts();
 
 		$this->assertSame( $visitor_id, get_current_user_id() );
+	}
+
+	/**
+	 * A preview of a post without ACF values is refused with a message:
+	 * ACF 6.8.13 and later would read the post itself, not the autosave.
+	 */
+	public function test_preview_of_a_post_without_acf_values_is_refused(): void {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+
+		$this->expectException( \PHPUnit\Framework\ExpectationFailedException::class );
+		$this->expectExceptionMessage( 'A preview needs a post with ACF values' );
+		$this->go_to_preview( $post_id );
 	}
 
 	/**
