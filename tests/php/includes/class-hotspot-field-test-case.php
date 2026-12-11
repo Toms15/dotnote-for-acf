@@ -273,14 +273,20 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	 * Opens a real preview of a post, as an editor previewing changes sees it:
 	 * the editor is logged in, the preview query (`p`, `preview`,
 	 * `preview_id`) is in `$_GET`, is_preview() is true and the global post
-	 * is the previewed post, while ACF resolves the post's ID to its latest
-	 * revision, an autosave holding a copy of the post's fields.
+	 * is the previewed post, while ACF resolves the post's ID to the
+	 * editor's autosave of it, holding a copy of the post's fields.
+	 *
+	 * ACF 6.8.13 and later read a preview from the current user's autosave
+	 * only when it has ACF values, otherwise from the post itself; older
+	 * versions read the post's latest revision, which the autosave is. So
+	 * the post, or the changes made by $edit_revision, must hold at least
+	 * one ACF value: the helper fails with a message otherwise.
 	 *
 	 * @param int           $post_id        Previewed post ID.
-	 * @param callable|null $edit_revision  Receives the revision ID before the
-	 *                                      preview opens, to store the
+	 * @param callable|null $edit_revision  Receives the autosave's ID before
+	 *                                      the preview opens, to store the
 	 *                                      unsaved changes being previewed.
-	 * @return int Revision ID ACF reads the fields from.
+	 * @return int Autosave (revision) ID ACF reads the fields from.
 	 */
 	protected function go_to_preview( int $post_id, ?callable $edit_revision = null ): int {
 		if ( null === $this->user_before_preview ) {
@@ -295,6 +301,8 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 		if ( null !== $edit_revision ) {
 			$edit_revision( $revision_id );
 		}
+
+		$this->assertTrue( $this->has_acf_values( $revision_id ), 'A preview needs a post with ACF values: save a field on it, or in $edit_revision, first.' );
 
 		$this->go_to(
 			add_query_arg(
@@ -314,6 +322,23 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 		$this->assertSame( $revision_id, acf_get_valid_post_id( $post_id ), 'ACF reads the preview from the revision.' );
 
 		return $revision_id;
+	}
+
+	/**
+	 * Whether a post holds ACF values, checked as ACF does: a value meta
+	 * `<name>` next to a reference meta `_<name>` that names a field key.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function has_acf_values( int $post_id ): bool {
+		$meta = get_post_meta( $post_id );
+		foreach ( $meta as $key => $values ) {
+			if ( str_starts_with( $key, '_' ) && acf_is_field_key( (string) $values[0] ) && isset( $meta[ substr( $key, 1 ) ] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
