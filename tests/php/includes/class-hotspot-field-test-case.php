@@ -325,14 +325,15 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Whether a post holds ACF values: a value whose reference meta
-	 * (`_<name>`) names a field key, as ACF stores them.
+	 * Whether a post holds ACF values, checked as ACF does: a value meta
+	 * `<name>` next to a reference meta `_<name>` that names a field key.
 	 *
 	 * @param int $post_id Post ID.
 	 */
 	private function has_acf_values( int $post_id ): bool {
-		foreach ( get_post_meta( $post_id ) as $key => $values ) {
-			if ( str_starts_with( $key, '_' ) && acf_is_field_key( (string) $values[0] ) ) {
+		$meta = get_post_meta( $post_id );
+		foreach ( $meta as $key => $values ) {
+			if ( str_starts_with( $key, '_' ) && acf_is_field_key( (string) $values[0] ) && isset( $meta[ substr( $key, 1 ) ] ) ) {
 				return true;
 			}
 		}
