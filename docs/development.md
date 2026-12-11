@@ -46,8 +46,8 @@ CI tests three versions:
 | Version | Where | Why |
 | --- | --- | --- |
 | Pinned | Every job of `.github/workflows/ci.yml`, on pull requests and `main` | A new ACF release never turns an unrelated pull request red |
-| Minimum: the plugin's `MINIMUM_ACF_VERSION` (`6.6` installs 6.6.0) | The `PHPUnit and Playwright ACF blocks (minimum ACF Pro)` job of `ci.yml`: PHPUnit's `default` suite, and the Playwright tests of ACF blocks of version 2 | The oldest release the plugin supports runs its real code. The tests of ACF blocks of version 3 expect behaviour of later ACF releases, so they run on the pinned version only |
-| Latest | `.github/workflows/acf-pro-latest.yml`, daily on `main` (or Actions > ACF Pro latest > Run workflow) | Shows when a new ACF release breaks the plugin. It runs all of `ci.yml` on that release and, when anything fails, opens or updates one issue, "Scheduled CI fails on the latest ACF Pro (x.y.z)" (`scripts/report-acf-pro-latest.sh`) |
+| Minimum: the plugin's `MINIMUM_ACF_VERSION` (`6.6` installs 6.6.0) | The `PHPUnit and Playwright ACF blocks (minimum ACF Pro)` job of `ci.yml`: PHPUnit's `default` suite, and the Playwright tests of ACF blocks of version 2 | The oldest release the plugin supports runs its real code. The tests of ACF blocks of version 3 fail on ACF 6.6 (see #52), so they run on the pinned version only |
+| Latest | `.github/workflows/acf-pro-latest.yml`, daily on `main` (or Actions > ACF Pro latest > Run workflow) | Shows when a new ACF release breaks the plugin. It runs all of `ci.yml` on that release and, when anything fails on `main`, opens or updates one issue, "Scheduled CI fails on the latest ACF Pro (x.y.z)" (`scripts/report-acf-pro-latest.sh`) |
 
 The `acf-version-notice` PHPUnit suite is none of these: it runs on the installed ACF Pro made to report 6.5.3, to test the notice for an unsupported ACF.
 

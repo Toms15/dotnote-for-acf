@@ -18,7 +18,7 @@ const pinned = JSON.parse( readFileSync( join( root, 'package.json' ), 'utf8' ) 
 const declaredMinimum = readFileSync( join( root, 'dotnote-for-acf.php' ), 'utf8' ).match( /const MINIMUM_ACF_VERSION\s*=\s*'([^']+)'/ )![ 1 ];
 
 type Step = { name?: string; run?: string; uses?: string; with?: Record< string, string >; env?: Record< string, string > };
-type Job = { name?: string; outputs?: Record< string, string >; needs?: string | string[]; if?: string; uses?: string; with?: Record< string, string >; secrets?: string; permissions?: Record< string, string >; env?: Record< string, string >; steps?: Step[] };
+type Job = { name?: string; outputs?: Record< string, string >; needs?: string | string[]; if?: string; uses?: string; with?: Record< string, string >; secrets?: string | Record< string, string >; permissions?: Record< string, string >; env?: Record< string, string >; steps?: Step[] };
 type Workflow = { on: Record< string, unknown >; env?: Record< string, string >; permissions?: Record< string, string >; jobs: Record< string, Job > };
 const ci = parse( readFileSync( join( root, '.github/workflows/ci.yml' ), 'utf8' ) ) as Workflow;
 const latest = parse( readFileSync( join( root, '.github/workflows/acf-pro-latest.yml' ), 'utf8' ) ) as Workflow;
@@ -97,6 +97,7 @@ test.describe( 'ACF Pro versions', () => {
 test.describe( 'CI on ACF Pro versions', () => {
 	test( 'pull requests and main install the pinned version unless a caller passes one', () => {
 		expect( Object.keys( ci.on ) ).toEqual( [ 'pull_request', 'push', 'workflow_call' ] );
+		expect( Object.keys( ( ci.on.workflow_call as { secrets: Record< string, unknown > } ).secrets ) ).toEqual( [ 'ACF_PRO_LICENSE' ] );
 		expect( ci.env ).toEqual( { DOTNOTE_ACF_PRO_VERSION: "${{ inputs.acf-pro || 'pinned' }}" } );
 		for ( const name of [ 'phpunit', 'e2e', 'e2e-oldest-wordpress' ] ) {
 			expect( ci.jobs[ name ].env?.DOTNOTE_ACF_PRO_VERSION, name ).toBeUndefined();
@@ -128,14 +129,14 @@ test.describe( 'CI on ACF Pro versions', () => {
 			needs: 'resolve',
 			uses: './.github/workflows/ci.yml',
 			with: { 'acf-pro': '${{ needs.resolve.outputs.version }}' },
-			secrets: 'inherit',
+			secrets: { ACF_PRO_LICENSE: '${{ secrets.ACF_PRO_LICENSE }}' },
 		} );
 	} );
 
 	test( 'a failed scheduled run reports to an issue, with the only write permission', () => {
 		const report = latest.jobs.report;
 		expect( report.needs ).toEqual( [ 'resolve', 'ci' ] );
-		expect( report.if ).toBe( '${{ failure() }}' );
+		expect( report.if ).toBe( "${{ failure() && github.ref == 'refs/heads/main' }}" );
 		expect( report.permissions ).toEqual( { contents: 'read', issues: 'write' } );
 		const step = report.steps!.find( ( item ) => item.run?.includes( 'scripts/report-acf-pro-latest.sh' ) );
 		expect( step?.env?.ACF_PRO_VERSION ).toBe( '${{ needs.resolve.outputs.version }}' );

@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 # Third-party actions are pinned to commit SHAs (tag in the trailing comment).
-# The ACF Pro licence is passed only to the steps that download ACF Pro; the
-# scripts never print it.
+# The ACF Pro licence is passed only to the steps that download ACF Pro, and
+# to ci.yml as its only secret; the scripts never print it.
 
 jobs:
   resolve:
@@ -51,12 +51,15 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       acf-pro: ${{ needs.resolve.outputs.version }}
-    secrets: inherit
+    secrets:
+      ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
 
   report:
+    # Only runs on main open the shared issue: a manual run from another
+    # branch tests that branch's code.
     name: Report the failure
     needs: [resolve, ci]
-    if: ${{ failure() }}
+    if: ${{ failure() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

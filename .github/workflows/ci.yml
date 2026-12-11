@@ -12,6 +12,10 @@ on:
         description: Exact ACF Pro version (x.y.z) to test instead of the pinned one.
         type: string
         required: true
+    secrets:
+      ACF_PRO_LICENSE:
+        description: Licence key the jobs use to download ACF Pro.
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -261,7 +265,7 @@ jobs:
     # The oldest supported ACF Pro (the plugin's MINIMUM_ACF_VERSION), real
     # code rather than a reported version: PHPUnit's default suite and the
     # tests of ACF blocks of version 2. Those of version 3 rely on behaviour of
-    # later ACF releases (see #48), so they run on the pinned version only.
+    # later ACF releases (see #52), so they run on the pinned version only.
     # Not run when a caller tests another ACF Pro version.
     name: PHPUnit and Playwright ACF blocks (minimum ACF Pro)
     needs: acf-pro
