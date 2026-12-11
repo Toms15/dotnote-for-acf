@@ -28,6 +28,18 @@ _Avoid_: Title, text
 The optional plain text a visitor reads after opening a Hotspot.
 _Avoid_: Content, body, tooltip text
 
+**Link**:
+The optional destination a Hotspot sends visitors to from its Popover: either a Linked Post or a URL, never both.
+_Avoid_: Target, CTA, read-more link
+
+**Linked Post**:
+The WordPress post a Hotspot's Link points to; visitors reach it at its current permalink, and a Hotspot whose Linked Post is gone simply has no Link.
+_Avoid_: Related post, connected post
+
+**Link Text**:
+The words an editor writes for a Hotspot's Link, shown as the link in its Popover.
+_Avoid_: Button text, CTA
+
 **Popover**:
 The panel that shows a Hotspot's Label and Description when a visitor opens it.
 _Avoid_: Tooltip, modal
