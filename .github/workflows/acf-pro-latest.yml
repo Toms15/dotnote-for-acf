@@ -1,0 +1,77 @@
+name: ACF Pro latest
+
+# Runs CI on the latest ACF Pro release, daily on main, so a new release that
+# breaks the plugin shows up here rather than on an unrelated pull request.
+# Pull requests and main keep the version pinned in package.json; moving the
+# pin is a normal pull request. A failure opens or updates one issue that
+# names the ACF Pro version.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Third-party actions are pinned to commit SHAs (tag in the trailing comment).
+# The ACF Pro licence is passed only to the steps that download ACF Pro, and
+# to ci.yml as its only secret; the scripts never print it.
+
+jobs:
+  resolve:
+    name: Find the latest ACF Pro release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Download the latest ACF Pro
+        run: node scripts/install-acf-pro.mjs
+        env:
+          ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
+          DOTNOTE_ACF_PRO_VERSION: latest
+      - name: Read its version
+        id: version
+        run: |
+          version="$(node scripts/acf-pro-version.mjs installed)"
+          echo "Latest ACF Pro: $version (pinned: $(node scripts/acf-pro-version.mjs pinned))."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    # Every job of CI installs exactly this version, so they all test the same
+    # release even if ACF publishes another during the run.
+    name: CI
+    needs: resolve
+    uses: ./.github/workflows/ci.yml
+    with:
+      acf-pro: ${{ needs.resolve.outputs.version }}
+    secrets:
+      ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
+
+  report:
+    # Only runs on main open the shared issue: a manual run from another
+    # branch tests that branch's code.
+    name: Report the failure
+    needs: [resolve, ci]
+    if: ${{ failure() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or update the issue
+        run: bash scripts/report-acf-pro-latest.sh "$ACF_PRO_VERSION" "$RUN_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ACF_PRO_VERSION: ${{ needs.resolve.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -6,7 +6,8 @@
  * By default ACF Pro is loaded too. Two environment variables simulate the
  * requirement failures instead:
  * - DOTNOTE_TESTS_WITHOUT_ACF=1 does not load ACF at all;
- * - DOTNOTE_TESTS_ACF_VERSION=x.y.z makes ACF report that version.
+ * - DOTNOTE_TESTS_REPORTED_ACF_VERSION=x.y.z makes the installed ACF report
+ *   that version (its code stays the installed one's).
  *
  * @package Dotnote
  */
@@ -31,7 +32,7 @@ tests_add_filter(
 			require_once dirname( __DIR__ ) . '/fixtures/hotspot-test-blocks/hotspot-test-blocks.php';
 		}
 
-		$acf_version = getenv( 'DOTNOTE_TESTS_ACF_VERSION' );
+		$acf_version = getenv( 'DOTNOTE_TESTS_REPORTED_ACF_VERSION' );
 		if ( $acf_version ) {
 			add_filter( 'acf/settings/version', static fn () => $acf_version );
 		}

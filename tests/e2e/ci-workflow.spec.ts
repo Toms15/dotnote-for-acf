@@ -12,10 +12,10 @@ import { expect, test } from './helpers';
 const root = join( __dirname, '..', '..' );
 const source = readFileSync( join( root, '.github/workflows/ci.yml' ), 'utf8' );
 type Step = { name?: string; run?: string; env?: Record< string, string > };
-type Job = { needs?: string | string[]; if?: string; env?: Record< string, string >; steps: Step[] };
+type Job = { needs?: string | string[]; if?: string; env?: Record< string, string >; steps?: Step[] };
 const workflow = parse( source ) as { env?: Record< string, string >; jobs: Record< string, Job > };
 const jobs = workflow.jobs;
-const licenceStep = jobs[ 'acf-pro' ].steps.find( ( step ) => step.env?.ACF_PRO_LICENSE );
+const licenceStep = jobs[ 'acf-pro' ].steps!.find( ( step ) => step.env?.ACF_PRO_LICENSE );
 
 /**
  * Runs the licence check step's script with a given secret value.
@@ -52,12 +52,15 @@ test.describe( 'CI workflow', () => {
 	} );
 
 	test( 'passes the licence only to the steps that check it or download ACF Pro', () => {
-		expect( JSON.stringify( workflow.env ?? {} ), 'workflow' ).not.toContain( 'secrets.' );
-		for ( const [ name, job ] of Object.entries( jobs ) ) {
-			expect( JSON.stringify( job.env ?? {} ), name ).not.toContain( 'secrets.' );
-			for ( const step of job.steps ) {
-				if ( JSON.stringify( step ).includes( 'secrets.ACF_PRO_LICENSE' ) ) {
-					expect( step === licenceStep || /npm run env:start/.test( step.run ?? '' ), `${ name }: ${ step.name }` ).toBe( true );
+		const latest = parse( readFileSync( join( root, '.github/workflows/acf-pro-latest.yml' ), 'utf8' ) ) as typeof workflow;
+		for ( const [ file, flow ] of Object.entries( { 'ci.yml': workflow, 'acf-pro-latest.yml': latest } ) ) {
+			expect( JSON.stringify( flow.env ?? {} ), file ).not.toContain( 'secrets.' );
+			for ( const [ name, job ] of Object.entries( flow.jobs ) ) {
+				expect( JSON.stringify( job.env ?? {} ), `${ file } ${ name }` ).not.toContain( 'secrets.' );
+				for ( const step of job.steps ?? [] ) {
+					if ( JSON.stringify( step ).includes( 'secrets.' ) ) {
+						expect( step === licenceStep || /npm run env:start|node scripts\/install-acf-pro\.mjs/.test( step.run ?? '' ), `${ file } ${ name }: ${ step.name }` ).toBe( true );
+					}
 				}
 			}
 		}

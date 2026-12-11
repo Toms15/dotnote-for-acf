@@ -4,6 +4,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  # .github/workflows/acf-pro-latest.yml calls this workflow on a schedule
+  # with the latest ACF Pro release.
+  workflow_call:
+    inputs:
+      acf-pro:
+        description: Exact ACF Pro version (x.y.z) to test instead of the pinned one.
+        type: string
+        required: true
+    secrets:
+      ACF_PRO_LICENSE:
+        description: Licence key the jobs use to download ACF Pro.
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,6 +23,11 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  # The ACF Pro version scripts/install-acf-pro.mjs installs: the one pinned in
+  # package.json (config.acfProVersion), unless a caller passes another.
+  DOTNOTE_ACF_PRO_VERSION: ${{ inputs.acf-pro || 'pinned' }}
 
 # Third-party actions are pinned to commit SHAs (tag in the trailing comment).
 # The ACF Pro licence is passed only to the steps that download ACF Pro (and
@@ -239,6 +256,74 @@ jobs:
         if: failure()
         with:
           name: playwright-report-wordpress-6.8
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  acf-pro-minimum:
+    # The oldest supported ACF Pro (the plugin's MINIMUM_ACF_VERSION), real
+    # code rather than a reported version: PHPUnit's default suite and the
+    # tests of ACF blocks of version 2. Those of version 3 rely on behaviour of
+    # later ACF releases (see #52), so they run on the pinned version only.
+    # Not run when a caller tests another ACF Pro version.
+    name: PHPUnit and Playwright ACF blocks (minimum ACF Pro)
+    needs: acf-pro
+    if: ${{ !inputs.acf-pro }}
+    runs-on: ubuntu-latest
+    env:
+      DOTNOTE_ACF_PRO_VERSION: minimum
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: composer
+          coverage: none
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - run: composer install --no-interaction --no-progress
+        env:
+          # Authenticated GitHub downloads avoid anonymous rate limits (HTTP 429).
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start wp-env, retrying once on a failure
+        # Downloads (WordPress, plugins) sometimes fail transiently, e.g. HTTP
+        # 408 while cloning WordPress. A failed clone leaves nothing behind,
+        # so the retry starts clean; ACF Pro, once installed, is kept.
+        run: |
+          if ! npm run env:start; then
+            echo "::warning title=wp-env retry::Starting wp-env failed; retrying once."
+            sleep 15
+            npm run env:start
+          fi
+        env:
+          ACF_PRO_LICENSE: ${{ secrets.ACF_PRO_LICENSE }}
+      - name: Check the ACF Pro version is the minimum
+        run: |
+          installed="$(node scripts/acf-pro-version.mjs installed)"
+          minimum="$(node scripts/acf-pro-version.mjs minimum)"
+          echo "ACF Pro $installed installed; minimum supported $minimum."
+          [ "$installed" = "$minimum" ]
+      - run: npm run test:php:default
+      - run: npx playwright test tests/e2e/acf-block.spec.ts --grep "ACF block version 2"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-minimum-acf-pro
           path: |
             playwright-report/
             test-results/
