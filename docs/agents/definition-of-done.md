@@ -16,4 +16,4 @@ After review fixes: push, wait for green CI, reply on the PR with what changed, 
 
 ## Reviewer
 
-Review only: leave files, branches and the merge to others. Judge the PR against the ticket, the spec (issue #2), `GLOSSARY.md`, `docs/adr/` and `CODING_STANDARDS.md`. Post one review with `gh pr review <pr> --comment`, findings ranked most severe first, each marked **BLOCKER** or **NIT** with file/line and a concrete fix. The last line of your final message is `REVIEW DONE: APPROVED` or `REVIEW DONE: CHANGES REQUESTED (<n> blockers)`.
+Review only: leave files, branches and the merge to others. Judge the PR against the ticket, the spec (the ticket's parent issue: `gh issue view <ticket>` shows it as `parent:`; a ticket with no parent has no spec, so judge it against the ticket alone), `GLOSSARY.md`, `docs/adr/` and `CODING_STANDARDS.md`. Post one review with `gh pr review <pr> --comment`, findings ranked most severe first, each marked **BLOCKER** or **NIT** with file/line and a concrete fix. The last line of your final message is `REVIEW DONE: APPROVED` or `REVIEW DONE: CHANGES REQUESTED (<n> blockers)`.
