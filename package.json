@@ -4,6 +4,9 @@
 	"private": true,
 	"description": "Development tooling for the Dotnote for ACF WordPress plugin.",
 	"license": "GPL-2.0-or-later",
+	"config": {
+		"acfProVersion": "6.8.13"
+	},
 	"engines": {
 		"node": ">=22"
 	},
@@ -17,10 +20,10 @@
 		"zip": "bash scripts/build.sh --zip",
 		"lint:php": "composer lint",
 		"plugin-check": "node scripts/plugin-check.mjs",
-		"test:php": "npm run test:php:default && npm run test:php:without-acf && npm run test:php:old-acf",
+		"test:php": "npm run test:php:default && npm run test:php:without-acf && npm run test:php:acf-version-notice",
 		"test:php:default": "wp-env run tests-cli --env-cwd=wp-content/plugins/dotnote-for-acf vendor/bin/phpunit --testsuite default",
 		"test:php:without-acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/dotnote-for-acf env DOTNOTE_TESTS_WITHOUT_ACF=1 vendor/bin/phpunit --testsuite without-acf",
-		"test:php:old-acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/dotnote-for-acf env DOTNOTE_TESTS_ACF_VERSION=6.5.3 vendor/bin/phpunit --testsuite old-acf",
+		"test:php:acf-version-notice": "wp-env run tests-cli --env-cwd=wp-content/plugins/dotnote-for-acf env DOTNOTE_TESTS_REPORTED_ACF_VERSION=6.5.3 vendor/bin/phpunit --testsuite acf-version-notice",
 		"test:e2e": "playwright test",
 		"screenshots": "DOTNOTE_SCREENSHOTS_DIR=.wordpress-org playwright test tests/e2e/screenshots.spec.ts",
 		"test": "npm run lint:php && npm run plugin-check && npm run test:php && npm run test:e2e"

@@ -1,20 +1,26 @@
 <?php
 /**
- * Tests for the plugin when ACF is older than 6.6.
+ * Tests for the notice shown when ACF reports a version older than 6.6.
+ *
+ * The suite runs on the installed ACF Pro, made to report 6.5.3
+ * (DOTNOTE_TESTS_REPORTED_ACF_VERSION): it tests the plugin's version check
+ * and notice, not real old ACF code. CI runs the default suite on the oldest
+ * supported ACF Pro for that.
  *
  * @package Dotnote
  */
 
 /**
- * With an unsupported ACF the plugin adds no field type and shows a notice.
+ * With an ACF reporting an unsupported version, the plugin adds no field type
+ * and shows a notice.
  */
-class OldAcfTest extends WP_UnitTestCase {
+class AcfVersionNoticeTest extends WP_UnitTestCase {
 
 	/**
 	 * The Hotspot field type is not offered.
 	 */
 	public function test_hotspot_field_type_is_not_registered(): void {
-		$this->assertTrue( version_compare( acf_get_setting( 'version' ), '6.6', '<' ), 'This suite must run with an ACF version below 6.6.' );
+		$this->assertTrue( version_compare( acf_get_setting( 'version' ), '6.6', '<' ), 'This suite must run with ACF reporting a version below 6.6.' );
 
 		$this->assertNull( acf_get_field_type( 'dotnote_hotspot' ) );
 	}

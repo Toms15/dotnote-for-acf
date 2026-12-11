@@ -29,7 +29,7 @@ The environment is [`wp-env`](https://developer.wordpress.org/block-editor/refer
 
 | Command | What it does |
 | --- | --- |
-| `npm run env:start` | Downloads ACF Pro into `.wp-env-plugins/` (first run only) and starts WordPress |
+| `npm run env:start` | Installs the pinned ACF Pro into `.wp-env-plugins/` (unless it is already there) and starts WordPress |
 | `npm run env:stop` | Stops the environment |
 | `npm run env:destroy` | Removes the environment's containers and data |
 
@@ -37,13 +37,31 @@ wp-env mounts the whole repository as the plugin directory, so the dev-only `.ht
 
 The development site is at <http://localhost:8888> (user `admin`, password `password`). PHPUnit runs on the separate tests site (port 8889). Set `WP_ENV_PHP_VERSION=8.4` (for example) before `npm run env:start` to use another PHP version.
 
+## ACF Pro versions
+
+One ACF Pro version is pinned, in `package.json` (`config.acfProVersion`, an exact `x.y.z`). `scripts/install-acf-pro.mjs` installs it for local wp-env and for every CI job of pull requests and `main`, and replaces an installed ACF Pro of any other version, so "green locally" and "green in CI" mean the same ACF Pro. `DOTNOTE_ACF_PRO_VERSION` installs another one: `minimum`, `latest` or an exact version (`DOTNOTE_ACF_PRO_VERSION=minimum npm run env:acf-pro`; a running environment picks it up without a restart). Every install logs the version, and an exact version is checked against the downloaded `acf.php`. `node scripts/acf-pro-version.mjs <pinned|minimum|installed>` prints a version.
+
+CI tests three versions:
+
+| Version | Where | Why |
+| --- | --- | --- |
+| Pinned | Every job of `.github/workflows/ci.yml`, on pull requests and `main` | A new ACF release never turns an unrelated pull request red |
+| Minimum: the plugin's `MINIMUM_ACF_VERSION` (`6.6` installs 6.6.0) | The `PHPUnit and Playwright ACF blocks (minimum ACF Pro)` job of `ci.yml`: PHPUnit's `default` suite, and the Playwright tests of ACF blocks of version 2 | The oldest release the plugin supports runs its real code. The tests of ACF blocks of version 3 expect behaviour of later ACF releases, so they run on the pinned version only |
+| Latest | `.github/workflows/acf-pro-latest.yml`, daily on `main` (or Actions > ACF Pro latest > Run workflow) | Shows when a new ACF release breaks the plugin. It runs all of `ci.yml` on that release and, when anything fails, opens or updates one issue, "Scheduled CI fails on the latest ACF Pro (x.y.z)" (`scripts/report-acf-pro-latest.sh`) |
+
+The `acf-version-notice` PHPUnit suite is none of these: it runs on the installed ACF Pro made to report 6.5.3, to test the notice for an unsupported ACF.
+
+To move the pin to a new ACF release (typically after the scheduled run has failed on it or a release is out), open a pull request that sets `config.acfProVersion`, run `npm run env:acf-pro` (it replaces the installed ACF Pro) and `npm test`, and fix what breaks in the same pull request. Raising the minimum supported ACF means changing `MINIMUM_ACF_VERSION` in `dotnote-for-acf.php` (and the readme); the minimum job follows it.
+
+The ACF download endpoint serves a given version with the `t` parameter; it needs a full `x.y.z` (`6.6` is not found).
+
 ## Checks
 
 | Command | What it runs |
 | --- | --- |
 | `npm run lint:php` | PHPCS with WordPress Coding Standards and PHPCompatibilityWP (`composer lint:fix` fixes what it can) |
 | `npm run plugin-check` | Builds `build/dotnote-for-acf` (git-tracked files minus `.distignore`) and runs WordPress Plugin Check on it; fails on any error or warning |
-| `npm run test:php` | PHPUnit inside the wp-env tests container, in three runs: `default` (ACF Pro active), `without-acf` and `old-acf` (ACF reporting 6.5.3) |
+| `npm run test:php` | PHPUnit inside the wp-env tests container, in three runs: `default` (ACF Pro active), `without-acf` and `acf-version-notice` (the installed ACF Pro reporting 6.5.3, to test the unsupported-version notice) |
 | `npm run test:e2e` | Playwright (`tests/e2e`) against the development site |
 | `npm test` | All of the above |
 
@@ -61,7 +79,7 @@ The environment must be running for everything except `lint:php`.
 
 The readme's `Contributors` names the WordPress.org account that owns the plugin, and the plugin's `Author` and `Author URI` (`dotnote-for-acf.php`) its author; `tests/e2e/release.spec.ts` checks them, and that no `*_PLACEHOLDER` or `.invalid` value is left in the distributable plugin.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`. Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) fail on purpose: the ACF Pro licence job reports an error and the jobs that need ACF Pro are skipped, so such a pull request never shows a green check that tested nothing. To test one, a maintainer pushes its commits to a branch of this repository and runs CI there. `tests/e2e/ci-workflow.spec.ts` checks this policy.
+GitHub Actions (`.github/workflows/ci.yml`) runs PHPCS, Plugin Check, PHPUnit on PHP 8.3, 8.4, 8.5 and 8.6, and Playwright on every pull request and on `main`, on the pinned ACF Pro, plus PHPUnit and the ACF block tests on the minimum ACF Pro (see [ACF Pro versions](#acf-pro-versions)). Runs without access to the `ACF_PRO_LICENSE` secret (pull requests from forks or Dependabot) fail on purpose: the ACF Pro licence job reports an error and the jobs that need ACF Pro are skipped, so such a pull request never shows a green check that tested nothing. To test one, a maintainer pushes its commits to a branch of this repository and runs CI there. `tests/e2e/ci-workflow.spec.ts` checks this policy, and `tests/e2e/acf-pro-versions.spec.ts` the ACF Pro versions.
 
 ## Releasing to WordPress.org
 
