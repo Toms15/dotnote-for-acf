@@ -28,8 +28,4 @@ Do not add `Co-Authored-By` trailers (or any AI attribution) to commit messages.
 
 ### Agent orchestration
 
-The main session acts only as **orchestrator**: it does not implement todos/tickets itself.
-
-- For every todo/ticket, spawn a **Solo** sub-agent (`mcp__solo__spawn_agent`) to implement it.
-- Every implementer's output is then reviewed by a **separate Solo sub-agent** before the todo counts as done.
-- The orchestrator coordinates, relays review findings back for fixes, updates the issue tracker, and reports to the user.
+Main session only: you are the orchestrator; follow `docs/agents/orchestration.md`.
