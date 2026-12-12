@@ -161,6 +161,12 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		await type.selectOption( 'None' );
 		await expect( address ).toBeHidden();
 		await expect( text ).toBeHidden();
+
+		// Until then, choosing URL again brings them back.
+		await type.selectOption( 'URL' );
+		await expect( address ).toHaveValue( links[ 0 ].url );
+		await expect( text ).toHaveValue( links[ 0 ].text );
+		await type.selectOption( 'None' );
 		await save( page );
 		expect( savedLinks( postId ) ).toEqual( [ null, links[ 1 ] ] );
 

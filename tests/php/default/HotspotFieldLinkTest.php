@@ -142,25 +142,18 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	 * @param string $expected URL that get_field() returns.
 	 */
 	public function test_accepted_destinations_are_kept( string $url, string $expected ): void {
-		$link = $this->saved_link(
-			array(
-				'type' => 'url',
-				'url'  => $url,
-				'text' => 'Go',
-			)
+		$submitted = array(
+			'type' => 'url',
+			'url'  => $url,
+			'text' => 'Go',
 		);
+		$link      = array( 'url' => $expected ) + $submitted;
+		$post_id   = $this->create_post( wp_slash( array( self::UNLINKED + array( 'link' => $submitted ) ) ) );
 
-		$this->assertSame(
-			array(
-				'type' => 'url',
-				'url'  => $expected,
-				'text' => 'Go',
-			),
-			$link
-		);
-
-		// Normalizing it again changes nothing.
-		$this->assertSame( $link, $this->saved_link( $link ) );
+		// Already normalized once when saving; normalizing it again when
+		// reading changes nothing.
+		$this->assertEquals( $link, get_post_meta( $post_id, 'hotspots', true )[0]['link'], 'Stored.' );
+		$this->assertEquals( $link, get_field( 'hotspots', $post_id )[0]['link'], 'Read.' );
 	}
 
 	/**
@@ -189,6 +182,13 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 			'encoded ampersands'  => array( '/?a=1&amp;b=2&#038;c=3&amp;amp;d=4', '/?a=1&b=2&c=3&d=4' ),
 			'split entity'        => array( '/?a=1&am"p;b=2', '/?a=1&b=2' ),
 			'space in the middle' => array( 'tel:+39 06 123', 'tel:+39%2006%20123' ),
+			'percent in a query'  => $same( '/?q=AT%26amp%3BT&r=%2F%2Fa' ),
+			// Browsers decode character references in a link's address.
+			'encoded backslash'   => array( '/&#92;evil.example', '/evil.example' ),
+			'encoded letters'     => array( '/citt&#224;/&#x12f;/&#X1F600;', '/città/į/😀' ),
+			'encoded hex &'       => array( '/?a=1&#x26;b=2', '/?a=1&b=2' ),
+			'not a character'     => $same( '/&#99999999999999999999999;&#xffffffffffffffffffff;' ),
+			'bracket before an &' => array( 'https://a<]&amp;#38;tel:x.y\\', 'https://a%5D&tel:x.y' ),
 		);
 	}
 
@@ -228,6 +228,12 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 			'another host without a scheme' => '//evil.example',
 			'backslash in a double slash'   => '/\\/evil.example',
 			'host after a tab'              => "/\t/evil.example",
+			'encoded slash'                 => '/&#47;evil.example',
+			'hex-encoded slash'             => '/&#x2f;evil.example',
+			'slash encoded twice'           => '/&amp;#47;evil.example',
+			'encoded slash in two parts'    => '/&#4"7;evil.example',
+			'host after an encoded tab'     => '/&#9;/evil.example',
+			'host after an encoded return'  => '/&#13;/evil.example',
 			'no scheme'                     => 'example.org/page',
 			'relative path'                 => 'page/about',
 			'fragment'                      => '#top',
@@ -282,6 +288,16 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		}
 
 		return $cases;
+	}
+
+	/**
+	 * Another plugin's `clean_url` filter that changes the address every time
+	 * costs the Hotspot its Link, not the request.
+	 */
+	public function test_an_address_that_never_settles_is_dropped(): void {
+		add_filter( 'clean_url', static fn ( string $url ): string => $url . 'x' );
+
+		$this->assertNull( $this->saved_link( self::LINK ) );
 	}
 
 	/**

@@ -22,6 +22,11 @@ final class Hotspot_Value {
 	public const URL_SCHEMES = array( 'http', 'https', 'mailto', 'tel' );
 
 	/**
+	 * How often a URL is decoded and sanitized before giving up on it.
+	 */
+	private const MAX_URL_PASSES = 10;
+
+	/**
 	 * Turns raw input into a list of Hotspots.
 	 *
 	 * Accepts a list or its JSON encoding (as the editor submits it). Each
@@ -122,24 +127,55 @@ final class Hotspot_Value {
 	 * @return string The URL, or an empty string when it is not allowed.
 	 */
 	private static function url( string $url ): string {
-		$url     = trim( wp_check_invalid_utf8( $url ) );
+		$url     = wp_check_invalid_utf8( $url );
 		$schemes = implode( '|', self::URL_SCHEMES );
+		$passes  = 0;
 
-		// Before sanitizing, as esc_url_raw() puts "http://" in front of an
-		// address without a scheme.
-		if ( ! preg_match( "~^(?:/|(?:{$schemes}):)~i", $url ) ) {
-			return '';
-		}
+		// Sanitizing removes characters, which can put a new character
+		// reference together: repeat until nothing changes. Only a contrived
+		// address needs more than a few passes, and a `clean_url` filter could
+		// change it forever, so give up on one that does not settle.
+		do {
+			if ( ++$passes > self::MAX_URL_PASSES ) {
+				return '';
+			}
 
-		$url = esc_url_raw( $url, self::URL_SCHEMES );
+			$before = $url;
+			$url    = trim( self::decode_references( $url ) );
 
-		// WordPress encodes the ampersands of an ACF block saved by a user
-		// without the `unfiltered_html` capability.
-		$url = (string) preg_replace( '/&(?:(?:amp|#0*38);)+/i', '&', $url );
+			// Before sanitizing, as esc_url_raw() puts "http://" in front of an
+			// address without a scheme.
+			if ( ! preg_match( "~^(?:/|(?:{$schemes}):)~i", $url ) ) {
+				return '';
+			}
+
+			$url = esc_url_raw( $url, self::URL_SCHEMES );
+		} while ( $url !== $before );
 
 		// After sanitizing, as that removes characters: browsers read "//host"
 		// as another site, not as a path.
 		return preg_match( '~^(?:/(?!/)|https?://[^/?#]|(?:mailto|tel):.)~i', $url ) ? $url : '';
+	}
+
+	/**
+	 * Decodes ampersands and numeric character references, as a browser does
+	 * with a link's address: "/&#47;host" is "//host" to it. WordPress also
+	 * encodes the ampersands of an ACF block saved by a user without the
+	 * `unfiltered_html` capability. Other named references stay: esc_url() keeps
+	 * none that stands for a slash, a tab or a line break.
+	 *
+	 * Not wp_kses_decode_entities(), which only knows single-byte characters.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function decode_references( string $url ): string {
+		$url = (string) preg_replace( '/&(?:(?:amp|#0*38|#x0*26);)+/i', '&', $url );
+
+		return (string) preg_replace_callback(
+			'/&#(?:[0-9]+|x[0-9a-f]+);/i',
+			static fn ( array $reference ): string => html_entity_decode( $reference[0], ENT_QUOTES | ENT_HTML401, 'UTF-8' ),
+			$url
+		);
 	}
 
 	/**
