@@ -11,6 +11,7 @@ import {
 	expectUniqueIds,
 	isEditorIframed,
 	loadedImage,
+	META_BLOCK,
 	openBlockEditor,
 	selectBlock,
 	selectedBlockId,
@@ -147,8 +148,62 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		return postId;
 	}
 
+	/**
+	 * Gives a block's Hotspot a Link in the block settings sidebar, checks
+	 * the preview, saves, and checks what visitors and the editor then see.
+	 *
+	 * @param page Playwright page.
+	 * @param name Test block.
+	 * @return Post ID.
+	 */
+	async function linkInBlock( page: Page, name: Parameters< typeof createPostWithBlocks >[ 1 ][ number ][ 'name' ] ): Promise< number > {
+		// Loads the block editor twice, which takes long on ACF 6.6.
+		test.slow();
+
+		const postId = createPost( [ { name, image: images.block, hotspots: [ { x: 30, y: 40, label: 'Lamp' } ] } ] );
+		const url = 'https://example.org/?a=1&b=2';
+		const controls = async () => {
+			const row = ( await selectBlock( page, 0 ) ).getByRole( 'listitem' );
+			return { type: row.getByLabel( 'Link', { exact: true } ), address: row.getByLabel( 'Address' ), text: row.getByLabel( 'Link Text' ) };
+		};
+		const preview = () => blockPreview( page, 0 );
+
+		await openBlockEditor( page, postId );
+		const { type, address, text } = await controls();
+		await expect( type ).toHaveValue( '' );
+
+		// ACF refreshes the block while the Link is half-done: the inputs,
+		// and what was typed in them, stay.
+		const refreshed = page.waitForResponse( ( response ) => response.url().includes( 'admin-ajax.php' ) && ( response.request().postData() ?? '' ).includes( 'fetch-block' ) );
+		await type.selectOption( 'URL' );
+		await text.fill( 'See "it"' );
+		await refreshed;
+		await expect( preview().locator( '.dotnote' ) ).toHaveCount( 1 );
+		await expect( text ).toHaveValue( 'See "it"' );
+		await address.fill( url );
+		await expect( preview().locator( '.dotnote__popover a' ) ).toHaveAttribute( 'href', url );
+		await expect( preview().locator( '.dotnote__popover a' ) ).toHaveText( 'See "it"' );
+
+		await saveBlocks( page );
+		await page.goto( `/?p=${ postId }` );
+		await page.locator( '.hotspot-test-block' ).getByRole( 'button', { name: 'Lamp' } ).click();
+		await expect( page.getByRole( 'link', { name: 'See "it"' } ) ).toHaveAttribute( 'href', url );
+
+		await openBlockEditor( page, postId );
+		const reopened = await controls();
+		await expect( reopened.type ).toHaveValue( 'url' );
+		await expect( reopened.address ).toHaveValue( url );
+		await expect( reopened.text ).toHaveValue( 'See "it"' );
+
+		return postId;
+	}
+
 	for ( const { version, name } of TEST_BLOCKS ) {
 		test.describe( `ACF block version ${ version }`, () => {
+			test( 'an editor links a Hotspot to a URL; the preview, the page and the reopened editor show it', async ( { page } ) => {
+				await linkInBlock( page, name );
+			} );
+
 			test( 'an editor places, moves, reorders and removes Hotspots on the block’s image; the preview follows and visitors see the result', async ( { page } ) => {
 				const postId = createPost( [ { name, image: images.block, hotspots: [] } ] );
 				await openBlockEditor( page, postId );
@@ -263,6 +318,12 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 			} );
 		} );
 	}
+
+	test( 'a block saving to post meta: an editor links a Hotspot to a URL, stored on the post', async ( { page } ) => {
+		const postId = await linkInBlock( page, META_BLOCK );
+
+		expect( wpEval( `$result = array_column( (array) get_field( 'hotspots', ${ postId } ), 'link' );` ) ).toEqual( [ { type: 'url', url: 'https://example.org/?a=1&b=2', text: 'See "it"' } ] );
+	} );
 
 	test( 'ACF block version 2 in Edit mode: an editor places, moves, reorders and removes Hotspots inside the block, which keeps the selection and the focus', async ( { page } ) => {
 		const postId = createPost( [ { name: 'acf/hotspot-test-v2', image: images.block, hotspots: [], mode: 'edit' } ] );

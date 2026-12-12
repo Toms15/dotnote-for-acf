@@ -27,7 +27,7 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * Saved Hotspots come back as an ordered list of x, y, label, description.
+	 * Saved Hotspots come back as an ordered list of x, y, label, description and link.
 	 */
 	public function test_saved_hotspots_round_trip_in_order(): void {
 		$hotspots = array(
@@ -60,18 +60,21 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 					'y'           => 40.0,
 					'label'       => 'Lamp',
 					'description' => 'A brass lamp.',
+					'link'        => null,
 				),
 				array(
 					'x'           => 80.0,
 					'y'           => 7.25,
 					'label'       => 'Chair',
 					'description' => '',
+					'link'        => null,
 				),
 				array(
 					'x'           => 3.0,
 					'y'           => 99.5,
 					'label'       => 'Rug',
 					'description' => 'Hand woven.',
+					'link'        => null,
 				),
 			),
 			get_field( 'hotspots', $this->post_id )
@@ -106,6 +109,7 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 					'y'           => 50.0,
 					'label'       => 'Window "south"',
 					'description' => "Faces south.\nPath: C:\\photos\\window.jpg",
+					'link'        => null,
 				),
 			),
 			get_field( 'hotspots', $this->post_id )
@@ -267,6 +271,7 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 					'y'           => 6.0,
 					'label'       => '',
 					'description' => '',
+					'link'        => null,
 				),
 			),
 			get_field( 'hotspots', $this->post_id )

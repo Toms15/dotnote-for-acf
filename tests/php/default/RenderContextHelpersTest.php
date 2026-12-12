@@ -200,6 +200,7 @@ class RenderContextHelpersTest extends Hotspot_Field_Test_Case {
 				'y'           => 50,
 				'label'       => 'Say "hi"',
 				'description' => 'C:\\Rooms',
+				'link'        => null,
 			),
 		);
 

@@ -1,7 +1,7 @@
 /**
  * Hotspot Field editor: shows the Linked Image Field's image, adds a Hotspot
- * where the editor clicks it, and lists the Hotspots with their Label and
- * Description. A Hotspot is selected by its marker or its row; markers move by
+ * where the editor clicks it, and lists the Hotspots with their Label,
+ * Description and Link. A Hotspot is selected by its marker or its row; markers move by
  * dragging or with the arrow keys, and rows can be removed and reordered.
  * Moves, reorders and removals are announced in a polite live region. After a
  * failed save, rows whose Hotspot needs a Label say so. The list is
@@ -28,6 +28,12 @@
 			hotspot: 'Hotspot %d',
 			label: 'Label',
 			description: 'Description',
+			link: 'Link',
+			linkNone: 'None',
+			linkUrl: 'URL',
+			address: 'Address',
+			addressHelp: 'Starts with https://, http://, mailto: or tel:, or with / for a page of this site. Any other address is not saved.',
+			linkText: 'Link Text',
 			missingLabel: 'This Hotspot needs a Label.',
 			up: 'Up',
 			down: 'Down',
@@ -99,6 +105,32 @@
 	}
 
 	/**
+	 * A Link while it is being edited: its type ('' for None), its address
+	 * and its Link Text. The address and the text are kept when the type
+	 * changes, so choosing None by mistake loses nothing until the next save.
+	 *
+	 * @param {?Object} link Stored Link, if any.
+	 * @return {{type: string, url: string, text: string}} Link being edited.
+	 */
+	function editedLink( link ) {
+		return {
+			type: link?.type === 'url' ? 'url' : '',
+			url: String( link?.url ?? '' ),
+			text: String( link?.text ?? '' ),
+		};
+	}
+
+	/**
+	 * A Hotspot as it is stored: without a Link when None is chosen.
+	 *
+	 * @param {Object} hotspot Hotspot being edited.
+	 * @return {Object} Hotspot to store.
+	 */
+	function storedHotspot( { link, ...hotspot } ) {
+		return link.type ? { ...hotspot, link } : hotspot;
+	}
+
+	/**
 	 * Reads the list of Hotspots from the hidden input.
 	 *
 	 * @param {string} json Stored JSON.
@@ -121,6 +153,7 @@
 				y: toPosition( Number( hotspot.y ) ),
 				label: String( hotspot.label ?? '' ),
 				description: String( hotspot.description ?? '' ),
+				link: editedLink( hotspot.link ),
 			} ) );
 	}
 
@@ -354,7 +387,7 @@
 				return;
 			}
 
-			this.hotspots.push( { ...position, label: '', description: '' } );
+			this.hotspots.push( { ...position, label: '', description: '', link: editedLink( null ) } );
 			this.selected = this.hotspots.length - 1;
 			this.renderHotspots();
 			this.save();
@@ -713,6 +746,13 @@
 				this.renderRowError( this.rowAt( index ) );
 			} else if ( event.target.classList.contains( 'dotnote-editor__description' ) ) {
 				hotspot.description = event.target.value;
+			} else if ( event.target.classList.contains( 'dotnote-editor__link-type' ) ) {
+				hotspot.link.type = event.target.value;
+				this.renderRowLink( this.rowAt( index ) );
+			} else if ( event.target.classList.contains( 'dotnote-editor__link-url' ) ) {
+				hotspot.link.url = event.target.value;
+			} else if ( event.target.classList.contains( 'dotnote-editor__link-text' ) ) {
+				hotspot.link.text = event.target.value;
 			}
 			this.save();
 		},
@@ -761,6 +801,16 @@
 		},
 
 		/**
+		 * Shows the inputs of the Link a row's Hotspot has, if any.
+		 *
+		 * @param {HTMLElement} row List row.
+		 */
+		renderRowLink( row ) {
+			const hotspot = this.hotspots[ Number( row.dataset.index ) ];
+			row.querySelector( '.dotnote-editor__link-fields' ).hidden = ! hotspot.link.type;
+		},
+
+		/**
 		 * Writes the list to the hidden input that ACF saves, and tells the
 		 * form it changed. The change event is a native one: ACF blocks
 		 * (version 3) only hear events dispatched by the browser to update
@@ -769,7 +819,7 @@
 		 */
 		save() {
 			const input = this.$input().get( 0 );
-			input.value = JSON.stringify( this.hotspots );
+			input.value = JSON.stringify( this.hotspots.map( storedHotspot ) );
 			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		},
 
@@ -854,6 +904,38 @@
 						value: hotspot.description,
 					} );
 
+					const linkType = element( 'select', { id: `${ id }-link`, className: 'dotnote-editor__link-type' } );
+					linkType.append( new Option( strings.linkNone, '' ), new Option( strings.linkUrl, 'url' ) );
+					linkType.value = hotspot.link.type;
+					// A text input: a site path is not a URL to a "url" input.
+					const linkUrl = element( 'input', {
+						type: 'text',
+						inputMode: 'url',
+						id: `${ id }-link-url`,
+						className: 'dotnote-editor__link-url',
+						value: hotspot.link.url,
+					} );
+					const linkUrlHelp = element( 'p', {
+						id: `${ id }-link-url-help`,
+						className: 'dotnote-editor__link-help',
+						textContent: strings.addressHelp,
+					} );
+					linkUrl.setAttribute( 'aria-describedby', linkUrlHelp.id );
+					const linkText = element( 'input', {
+						type: 'text',
+						id: `${ id }-link-text`,
+						className: 'dotnote-editor__link-text',
+						value: hotspot.link.text,
+					} );
+					const linkFields = element( 'div', { className: 'dotnote-editor__link-fields' } );
+					linkFields.append(
+						element( 'label', { htmlFor: linkUrl.id, textContent: strings.address } ),
+						linkUrl,
+						linkUrlHelp,
+						element( 'label', { htmlFor: linkText.id, textContent: strings.linkText } ),
+						linkText
+					);
+
 					const button = ( action, text, disabled = false ) => {
 						const node = element( 'button', { type: 'button', className: 'button button-small', textContent: text, disabled } );
 						node.dataset.action = action;
@@ -873,9 +955,13 @@
 						error,
 						element( 'label', { htmlFor: description.id, textContent: strings.description } ),
 						description,
+						element( 'label', { htmlFor: linkType.id, textContent: strings.link } ),
+						linkType,
+						linkFields,
 						actions
 					);
 					this.renderRowError( row );
+					this.renderRowLink( row );
 					return row;
 				} )
 			);

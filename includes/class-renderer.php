@@ -91,11 +91,13 @@ final class Renderer {
 	}
 
 	/**
-	 * One Hotspot: its button and, right after it, the Popover it opens.
+	 * One Hotspot: its button and, right after it, the Popover it opens. The
+	 * markup of a Hotspot without a Link never mentions Links: it stays the
+	 * same as before Links existed.
 	 *
-	 * @param array{x: float, y: float, label: string, description: string} $hotspot    Normalized Hotspot.
-	 * @param int                                                           $index      Position in the list, from 0.
-	 * @param string                                                        $popover_id ID of the Popover.
+	 * @param array  $hotspot    Normalized Hotspot (see Hotspot_Value::normalize()).
+	 * @param int    $index      Position in the list, from 0.
+	 * @param string $popover_id ID of the Popover.
 	 */
 	private static function hotspot( array $hotspot, int $index, string $popover_id ): string {
 		$name = '' !== $hotspot['label']
@@ -107,14 +109,44 @@ final class Renderer {
 			? sprintf( '<p class="dotnote__popover-description">%s</p>', nl2br( esc_html( $hotspot['description'] ), false ) )
 			: '';
 
+		$data     = $hotspot;
+		$link     = '';
+		$label_id = '';
+
+		if ( null === $hotspot['link'] ) {
+			// The frontend script reads a missing Link as null.
+			unset( $data['link'] );
+		} else {
+			// "Read more" alone does not say about what: the Label does.
+			$label_id = '' === $hotspot['link']['text'] ? $popover_id . '-label' : '';
+			$link     = self::link( $hotspot['link'], $label_id );
+		}
+
 		return sprintf(
 			'<button type="button" class="dotnote__hotspot" style="%1$s" popovertarget="%2$s" data-hotspot="%3$s"><span class="dotnote__label">%4$s</span></button>'
-			. '<div class="dotnote__popover" id="%2$s" popover="auto"><p class="dotnote__popover-label">%4$s</p>%5$s</div>',
+			. '<div class="dotnote__popover" id="%2$s" popover="auto"><p class="dotnote__popover-label"%6$s>%4$s</p>%5$s%7$s</div>',
 			esc_attr( sprintf( 'left: %s%%; top: %s%%;', self::number( $hotspot['x'] ), self::number( $hotspot['y'] ) ) ),
 			esc_attr( $popover_id ),
-			esc_attr( (string) wp_json_encode( $hotspot ) ),
+			esc_attr( (string) wp_json_encode( $data ) ),
 			esc_html( $name ),
-			$description
+			$description,
+			'' !== $label_id ? sprintf( ' id="%s"', esc_attr( $label_id ) ) : '',
+			$link
+		);
+	}
+
+	/**
+	 * The link at the end of a Popover: the Link Text, or "Read more".
+	 *
+	 * @param array{type: string, url: string, text: string} $link            Link.
+	 * @param string                                         $described_by_id ID of the element describing it; empty for none.
+	 */
+	private static function link( array $link, string $described_by_id ): string {
+		return sprintf(
+			'<a class="dotnote__popover-link" href="%1$s"%2$s>%3$s</a>',
+			esc_url( $link['url'], Hotspot_Value::URL_SCHEMES ),
+			'' !== $described_by_id ? sprintf( ' aria-describedby="%s"', esc_attr( $described_by_id ) ) : '',
+			esc_html( '' !== $link['text'] ? $link['text'] : __( 'Read more', 'dotnote-for-acf' ) )
 		);
 	}
 
