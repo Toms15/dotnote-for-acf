@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test, wp, wpEval } from './helpers';
 
+// Stored without a Link, as 1.0 did.
 type Hotspot = { x: number; y: number; label: string; description: string };
 
 // In editor order. Window and Rug sit at the image edges.
@@ -192,7 +193,7 @@ test.describe( 'Frontend Popover', () => {
 
 		expect( await page.evaluate( () => ( window as any ).hotspotEvents ) ).toEqual( [
 			{
-				hotspot: hotspots[ 1 ],
+				hotspot: { ...hotspots[ 1 ], link: null },
 				buttonName: 'Window',
 				targetIsButton: true,
 				bubbles: true,
