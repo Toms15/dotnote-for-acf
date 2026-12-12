@@ -120,6 +120,22 @@
 	padding-top: 4px;
 }
 
+/* The Link's inputs line up with the row's other ones. */
+.dotnote-editor__link-fields {
+	display: contents;
+}
+
+.dotnote-editor__link-fields[hidden] {
+	display: none;
+}
+
+.dotnote-editor__row .dotnote-editor__link-help {
+	grid-column: 2;
+	margin: 0;
+	color: #646970;
+	font-size: 12px;
+}
+
 /*
  * A row whose Hotspot needs a Label: dashed border, tinted background and a
  * warning icon before its message, so it never looks like the selected row

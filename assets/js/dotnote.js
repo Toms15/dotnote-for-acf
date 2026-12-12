@@ -68,14 +68,15 @@
 	}
 
 	/**
-	 * The Hotspot a button stands for.
+	 * The Hotspot a button stands for, as get_field() gives it: `link` is null
+	 * when it has no Link, which the button's data leaves out.
 	 *
 	 * @param {HTMLElement} button Hotspot button.
-	 * @return {{x: number, y: number, label: string, description: string}} Hotspot.
+	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string}}} Hotspot.
 	 */
 	function hotspotOf( button ) {
 		try {
-			return JSON.parse( button.getAttribute( 'data-hotspot' ) );
+			return Object.assign( { link: null }, JSON.parse( button.getAttribute( 'data-hotspot' ) ) );
 		} catch ( error ) {
 			return null;
 		}

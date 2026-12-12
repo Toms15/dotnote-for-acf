@@ -124,3 +124,10 @@
 .dotnote__popover-description {
 	margin-top: 0.25em;
 }
+
+.dotnote__popover-link {
+	display: block;
+	width: fit-content;
+	margin-top: 0.5em;
+	overflow-wrap: anywhere;
+}

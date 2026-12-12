@@ -198,7 +198,7 @@ test.describe( 'Managing Hotspots in the editor', () => {
 		expect( saved[ 0 ].label ).toBe( 'A' );
 		expect( Math.abs( saved[ 0 ].x - dropped.x ) ).toBeLessThan( 1 );
 		expect( Math.abs( saved[ 0 ].y - dropped.y ) ).toBeLessThan( 1 );
-		expect( saved[ 1 ] ).toEqual( { x: 80, y: 80, label: 'B', description: '' } );
+		expect( saved[ 1 ] ).toEqual( { x: 80, y: 80, label: 'B', description: '', link: null } );
 	} );
 
 	test( 'arrow keys move the selected Hotspot by 0.5%, Shift+arrow by 5%, within the image', async ( { page: testPage } ) => {
@@ -232,8 +232,8 @@ test.describe( 'Managing Hotspots in the editor', () => {
 
 		await save( page );
 		expect( savedHotspots() ).toEqual( [
-			{ x: 46, y: 54.5, label: 'A', description: '' },
-			{ x: 0, y: 100, label: 'B', description: '' },
+			{ x: 46, y: 54.5, label: 'A', description: '', link: null },
+			{ x: 0, y: 100, label: 'B', description: '', link: null },
 		] );
 	} );
 
@@ -255,8 +255,8 @@ test.describe( 'Managing Hotspots in the editor', () => {
 
 		await save( page );
 		expect( savedHotspots() ).toEqual( [
-			{ x: 20, y: 20, label: 'A', description: 'First' },
-			{ x: 80, y: 80, label: 'C', description: '' },
+			{ x: 20, y: 20, label: 'A', description: 'First', link: null },
+			{ x: 80, y: 80, label: 'C', description: '', link: null },
 		] );
 
 		// Removing every Hotspot, by keyboard, leaves an empty list.
@@ -317,9 +317,9 @@ test.describe( 'Managing Hotspots in the editor', () => {
 
 		await save( page );
 		expect( savedHotspots() ).toEqual( [
-			{ x: 20, y: 20, label: 'A', description: '' },
-			{ x: 80, y: 80, label: 'C', description: '' },
-			{ x: 50, y: 50, label: 'B', description: '' },
+			{ x: 20, y: 20, label: 'A', description: '', link: null },
+			{ x: 80, y: 80, label: 'C', description: '', link: null },
+			{ x: 50, y: 50, label: 'B', description: '', link: null },
 		] );
 
 		// Reopening the post shows the saved order.
@@ -341,10 +341,12 @@ test.describe( 'Managing Hotspots in the editor', () => {
 			marker( 'Hotspot 2: Chair' ),
 			rows.nth( 0 ).getByLabel( 'Label' ),
 			rows.nth( 0 ).getByLabel( 'Description' ),
+			rows.nth( 0 ).getByLabel( 'Link', { exact: true } ),
 			field.getByRole( 'button', { name: 'Move Hotspot 1: Lamp down', exact: true } ),
 			field.getByRole( 'button', { name: 'Remove Hotspot 1: Lamp', exact: true } ),
 			rows.nth( 1 ).getByLabel( 'Label' ),
 			rows.nth( 1 ).getByLabel( 'Description' ),
+			rows.nth( 1 ).getByLabel( 'Link', { exact: true } ),
 			field.getByRole( 'button', { name: 'Move Hotspot 2: Chair up', exact: true } ),
 			field.getByRole( 'button', { name: 'Remove Hotspot 2: Chair', exact: true } ),
 		];
@@ -477,7 +479,7 @@ test.describe( 'Managing Hotspots in the editor', () => {
 		await save( page );
 		const saved = savedHotspots();
 		expect( saved ).toHaveLength( 2 );
-		expect( saved[ 1 ] ).toEqual( { x: Math.round( ( 50 + apart ) * 100 ) / 100, y: 50, label: 'B', description: '' } );
+		expect( saved[ 1 ] ).toEqual( { x: Math.round( ( 50 + apart ) * 100 ) / 100, y: 50, label: 'B', description: '', link: null } );
 	} );
 
 	test( 'a cancelled drag, by the browser or with Escape, puts the marker back where it was', async ( { page: testPage } ) => {
@@ -526,8 +528,8 @@ test.describe( 'Managing Hotspots in the editor', () => {
 
 		await save( page );
 		expect( savedHotspots() ).toEqual( [
-			{ x: 30, y: 40, label: 'A', description: '' },
-			{ x: 80, y: 80, label: 'B', description: '' },
+			{ x: 30, y: 40, label: 'A', description: '', link: null },
+			{ x: 80, y: 80, label: 'B', description: '', link: null },
 		] );
 	} );
 } );
