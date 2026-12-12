@@ -812,14 +812,17 @@
 
 		/**
 		 * Writes the list to the hidden input that ACF saves, and tells the
-		 * form it changed. The change event is a native one: ACF blocks
-		 * (version 3) only hear events dispatched by the browser to update
-		 * the block and refresh its preview, while jQuery handlers, such as
-		 * those of version 2 blocks, hear native events too.
+		 * form it changed. The events are native ones: ACF blocks of version
+		 * 3 only hear events dispatched by the browser, while jQuery handlers,
+		 * such as those of version 2 blocks, hear native events too. Version 3
+		 * blocks take their data from the form when they hear "input"; only
+		 * from ACF 6.8.0 also on "change". Without "input", older releases
+		 * would save the block with the previous list.
 		 */
 		save() {
 			const input = this.$input().get( 0 );
 			input.value = JSON.stringify( this.hotspots.map( storedHotspot ) );
+			input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
 			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		},
 

@@ -264,8 +264,8 @@ jobs:
   acf-pro-minimum:
     # The oldest supported ACF Pro (the plugin's MINIMUM_ACF_VERSION), real
     # code rather than a reported version: PHPUnit's default suite and the
-    # tests of ACF blocks of version 2. Those of version 3 rely on behaviour of
-    # later ACF releases (see #52), so they run on the pinned version only.
+    # tests of ACF blocks, of versions 2 and 3. The way ACF's version 3 blocks
+    # listen to their fields changed after it (see #52).
     # Not run when a caller tests another ACF Pro version.
     name: PHPUnit and Playwright ACF blocks (minimum ACF Pro)
     needs: acf-pro
@@ -319,7 +319,7 @@ jobs:
           echo "ACF Pro $installed installed; minimum supported $minimum."
           [ "$installed" = "$minimum" ]
       - run: npm run test:php:default
-      - run: npx playwright test tests/e2e/acf-block.spec.ts --grep "ACF block version 2"
+      - run: npx playwright test tests/e2e/acf-block.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
