@@ -656,6 +656,83 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * The editor learns that a Linked Post it can show is of a type that can
+	 * no longer be linked, as saving drops its Link.
+	 */
+	public function test_the_editor_tells_which_posts_can_no_longer_be_linked(): void {
+		register_post_type(
+			'link_test_changed',
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			)
+		);
+		$hotspots = array();
+		foreach ( array( 'post', 'link_test_changed' ) as $post_type ) {
+			$hotspots[] = self::UNLINKED + array( 'link' => self::post_link( self::factory()->post->create( array( 'post_type' => $post_type ) ) ) );
+		}
+		$post_id = $this->create_post( wp_slash( $hotspots ) );
+		$this->assertSame( array( true, true ), array_column( $this->editor_posts( $post_id ), 'linkable' ) );
+
+		get_post_type_object( 'link_test_changed' )->show_in_rest = false;
+		$this->assertSame( array( true, false ), array_column( $this->editor_posts( $post_id ), 'linkable' ) );
+	}
+
+	/**
+	 * A Link whose post is of a type not registered now, as when its plugin is
+	 * off for a while, is no Link to visitors but survives saving.
+	 */
+	public function test_a_link_survives_saving_while_its_post_type_is_not_registered(): void {
+		$args = array(
+			'public'       => true,
+			'show_in_rest' => true,
+		);
+		register_post_type( 'link_test_plugin', $args );
+		$target_id = self::factory()->post->create( array( 'post_type' => 'link_test_plugin' ) );
+		unregister_post_type( 'link_test_plugin' );
+
+		$post_id = $this->create_post( $this->linked_hotspots( self::post_link( $target_id ) ) );
+		$this->assertNull( $this->next_request_link( $post_id ) );
+
+		register_post_type( 'link_test_plugin', $args );
+		$this->assertSame( $target_id, $this->next_request_link( $post_id )['post_id'] );
+	}
+
+	/**
+	 * Linked Posts are fetched together: more of them need no more queries,
+	 * neither on a page nor in the editor.
+	 */
+	public function test_more_linked_posts_need_no_more_queries(): void {
+		$this->set_permalink_structure( '/%category%/%postname%/' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$queries = array();
+
+		foreach ( array( 2, 10 ) as $count ) {
+			$hotspots = array();
+			foreach ( self::factory()->post->create_many( $count ) as $target_id ) {
+				$hotspots[] = self::UNLINKED + array( 'link' => self::post_link( $target_id ) );
+			}
+			$post_id = $this->create_post( wp_slash( $hotspots ) );
+
+			foreach ( array(
+				'page'   => fn (): string => dotnote_render( 'hotspots', $post_id ),
+				'editor' => fn (): string => $this->field_html( $post_id ),
+			) as $where => $render ) {
+				acf_get_store( 'values' )->reset();
+				wp_cache_flush();
+				$before = get_num_queries();
+				$html   = $render();
+
+				$queries[ $where ][ $count ] = get_num_queries() - $before;
+				$this->assertSame( $count, 'page' === $where ? substr_count( $html, '</a>' ) : count( $this->editor_posts( $post_id ) ) );
+			}
+		}
+
+		$this->assertSame( $queries['page'][2], $queries['page'][10], 'On a page.' );
+		$this->assertSame( $queries['editor'][2], $queries['editor'][10], 'In the editor.' );
+	}
+
+	/**
 	 * A custom post type that is public and in the REST API can be linked.
 	 */
 	public function test_posts_of_a_custom_type_can_be_linked(): void {
@@ -768,7 +845,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		$other_id = self::factory()->user->create( array( 'role' => 'author' ) );
 		$titles   = array(
 			'publish' => 'Public &amp; "open" <em>chair</em>',
-			'draft'   => 'Drafted chair',
+			'draft'   => 'Drafted &amp;quot;chair',
 			'private' => 'Private chair',
 			'trash'   => 'Trashed chair',
 		);
@@ -796,7 +873,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 
 		$public = 'Public & “open” chair';
 		foreach ( array(
-			array( $owner_id, array( $public, 'Drafted chair', 'Private chair', 'Trashed chair' ) ),
+			array( $owner_id, array( $public, 'Drafted &quot;chair', 'Private chair', 'Trashed chair' ) ),
 			array( $other_id, array( $public ) ),
 			array( 0, array( $public ) ),
 		) as list( $user_id, $expected ) ) {
@@ -807,7 +884,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 
 			$this->assertSame( $expected, array_column( $posts, 'title' ) );
 			$this->assertSame( array( 'Post' ), array_unique( array_column( $posts, 'type' ) ) );
-			$this->assertSame( count( $expected ) > 1, str_contains( $html, 'Drafted chair' ) );
+			$this->assertSame( count( $expected ) > 1, str_contains( $html, 'Drafted ' ) );
 
 			$value = $this->parse( $html )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
 			$this->save_hotspots( $post_id, wp_slash( $value ) );
@@ -816,27 +893,71 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * The REST API, which gives stored values, does not name a Linked Post to
-	 * who cannot see it.
+	 * A request to the REST API, which gives stored values, does not name a
+	 * Linked Post to who cannot see it, in a repeater row either.
 	 */
 	public function test_the_rest_api_does_not_expose_a_hidden_linked_post(): void {
+		$hotspots_field = array(
+			'key'                => 'field_link_tests_rest_hotspots',
+			'label'              => 'Hotspots',
+			'name'               => 'rest_hotspots',
+			'type'               => 'dotnote_hotspot',
+			'linked_image_field' => 'photo',
+		);
+		acf_add_local_field_group(
+			array(
+				'key'          => 'group_link_tests_rest',
+				'title'        => 'Link REST tests',
+				'show_in_rest' => 1,
+				'fields'       => array(
+					$hotspots_field,
+					array(
+						'key'        => 'field_link_tests_rest_rooms',
+						'label'      => 'Rooms',
+						'name'       => 'rest_rooms',
+						'type'       => 'repeater',
+						'sub_fields' => array( array( 'key' => 'field_link_tests_rest_room_hotspots' ) + $hotspots_field ),
+					),
+				),
+				'location'     => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'post',
+						),
+					),
+				),
+			)
+		);
+
 		$public_id = self::factory()->post->create();
 		$draft_id  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
 		$hotspots  = array( self::UNLINKED + array( 'link' => self::post_link( $public_id ) ), self::UNLINKED + array( 'link' => self::post_link( $draft_id ) ), self::UNLINKED );
-		$post_id   = $this->create_post( $hotspots );
+		$post_id   = self::factory()->post->create();
+		update_field( 'field_link_tests_rest_hotspots', $hotspots, $post_id );
+		update_field( 'field_link_tests_rest_rooms', array( array( 'field_link_tests_rest_room_hotspots' => $hotspots ) ), $post_id );
 		$editor_id = self::factory()->user->create( array( 'role' => 'editor' ) );
 
 		foreach ( array(
-			'light'    => array( 0, array( $public_id, null, null ) ),
-			'standard' => array( 0, array( $public_id, null, null ) ),
-			''         => array( $editor_id, array( $public_id, $draft_id, null ) ),
-		) as $format => list( $user_id, $expected ) ) {
+			'a visitor, light'    => array( 0, 'light', array( $public_id, null, null ) ),
+			'a visitor, standard' => array( 0, 'standard', array( $public_id, null, null ) ),
+			'an editor, light'    => array( $editor_id, 'light', array( $public_id, $draft_id, null ) ),
+		) as $who => list( $user_id, $format, $expected ) ) {
 			wp_set_current_user( $user_id );
-			$field  = acf_get_field( 'field_hotspot_tests_hotspots' );
-			$value  = acf_get_value( $post_id, $field );
-			$output = acf_format_value_for_rest( $value, $post_id, $field, '' === $format ? 'light' : $format );
+			acf_get_store( 'values' )->reset();
+			$request = new WP_REST_Request( 'GET', "/wp/v2/posts/{$post_id}" );
+			$request->set_param( 'acf_format', $format );
+			$response = rest_do_request( $request );
+			$this->assertSame( 200, $response->get_status(), $who );
+			$values = $response->get_data()['acf'];
 
-			$this->assertSame( $expected, array_map( static fn ( $hotspot ) => $hotspot['link']['post_id'] ?? null, $output ), "Format: {$format}" );
+			foreach ( array(
+				'field' => $values['rest_hotspots'],
+				'row'   => $values['rest_rooms'][0]['rest_hotspots'],
+			) as $where => $list ) {
+				$this->assertSame( $expected, array_map( static fn ( $hotspot ) => $hotspot['link']['post_id'] ?? null, $list ), "{$who}: {$where}" );
+			}
 		}
 	}
 
@@ -1151,6 +1272,18 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		acf_render_field_wrap( $field );
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * What the editor is told about the Linked Posts of a post's Hotspots.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<int, array<string, mixed>> By Linked Post ID.
+	 */
+	private function editor_posts( int $post_id ): array {
+		$control = $this->parse( $this->field_html( $post_id ) )->query( '//*[@data-linked-posts]' )->item( 0 );
+
+		return json_decode( $control->getAttribute( 'data-linked-posts' ), true );
 	}
 
 	/**

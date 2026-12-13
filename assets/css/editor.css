@@ -189,6 +189,11 @@
 	color: #646970;
 }
 
+.dotnote-editor__row .dotnote-editor__post-notice {
+	margin: 4px 0 0;
+	color: #b32d2e;
+}
+
 .dotnote-editor__post-result[aria-selected="true"] .dotnote-editor__post-type {
 	color: inherit;
 }

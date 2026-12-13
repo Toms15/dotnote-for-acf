@@ -40,6 +40,16 @@ final class Linked_Post {
 	}
 
 	/**
+	 * Loads posts, with the terms permalinks may need, in as many queries as
+	 * one takes. To call before looking at each of several posts.
+	 *
+	 * @param int[] $post_ids Post IDs.
+	 */
+	public static function prime( array $post_ids ): void {
+		_prime_post_caches( array_unique( $post_ids ), true, false );
+	}
+
+	/**
 	 * Whether a Link to a post may be stored: not when the post is of a type
 	 * that cannot be linked. A post that does not exist (an import may bring
 	 * it later), or whose type is not registered now, gets the benefit of the
@@ -92,8 +102,9 @@ final class Linked_Post {
 	 * What the editor shows of a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array{title: string, type: string}|null Title, as plain text,
-	 *         and post type label; null when the current user cannot see it.
+	 * @return array{title: string, type: string, linkable: bool}|null Title,
+	 *         as plain text, post type label, and whether posts of that type
+	 *         can be linked; null when the current user cannot see it.
 	 */
 	public static function describe( int $post_id ): ?array {
 		if ( ! self::is_visible_to_user( $post_id ) ) {
@@ -103,8 +114,9 @@ final class Linked_Post {
 		$type = get_post_type_object( (string) get_post_type( $post_id ) );
 
 		return array(
-			'title' => trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
-			'type'  => null !== $type ? (string) $type->labels->singular_name : '',
+			'title'    => trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
+			'type'     => null !== $type ? (string) $type->labels->singular_name : '',
+			'linkable' => self::may_be_stored( $post_id ),
 		);
 	}
 }

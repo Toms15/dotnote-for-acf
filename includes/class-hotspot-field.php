@@ -76,15 +76,17 @@ class Hotspot_Field extends \acf_field {
 	}
 
 	/**
-	 * The title and type of the Linked Posts the current user can see.
+	 * What the editor shows of the Linked Posts the current user can see.
 	 *
 	 * @param array $hotspots Normalized Hotspots.
-	 * @return array<int, array{title: string, type: string}> By post ID.
+	 * @return array<int, array{title: string, type: string, linkable: bool}> By post ID.
 	 */
 	private static function linked_posts( array $hotspots ): array {
-		$posts = array();
+		$posts    = array();
+		$post_ids = array_unique( Hotspot_Value::post_ids( $hotspots ) );
+		Linked_Post::prime( $post_ids );
 
-		foreach ( array_unique( array_filter( array_column( array_column( $hotspots, 'link' ), 'post_id' ) ) ) as $post_id ) {
+		foreach ( $post_ids as $post_id ) {
 			$posts[ $post_id ] = Linked_Post::describe( $post_id );
 		}
 
@@ -133,6 +135,7 @@ class Hotspot_Field extends \acf_field {
 				'postsFound'   => __( 'Posts found: %s.', 'dotnote-for-acf' ),
 				'noTitle'      => __( '(no title)', 'dotnote-for-acf' ),
 				'hiddenPost'   => __( 'This post was deleted, or you are not allowed to see it.', 'dotnote-for-acf' ),
+				'unlinkable'   => __( 'This post can no longer be linked: visitors see no link, and the next save removes it.', 'dotnote-for-acf' ),
 				/* translators: %s: title of the Linked Post. */
 				'postChosen'   => __( '%s chosen.', 'dotnote-for-acf' ),
 				/* translators: %s: title of the Linked Post. */

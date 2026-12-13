@@ -309,8 +309,10 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		const pageTitle = `Zebra chair & <b>lamp</b> ${ suffix }`;
 		await expect( controls.chosen ).toContainText( `${ pageTitle } Page` );
 		await expect( controls.search ).toHaveCount( 0 );
-		await expect( label ).toHaveValue( pageTitle );
-		await expect( field.getByRole( 'button', { name: `Hotspot 1: ${ pageTitle }`, exact: true } ) ).toBeVisible();
+		// A Label holds no tags: it is filled as it will be saved.
+		const filledLabel = `Zebra chair & lamp ${ suffix }`;
+		await expect( label ).toHaveValue( filledLabel );
+		await expect( field.getByRole( 'button', { name: `Hotspot 1: ${ filledLabel }`, exact: true } ) ).toBeVisible();
 
 		// Removed and replaced from the keyboard; the Label stays.
 		await expect( controls.remove ).toBeFocused();
@@ -320,7 +322,7 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		await page.keyboard.type( `Zebra chair ${ suffix }` );
 		await rows().nth( 0 ).getByRole( 'option', { name: / Post$/ } ).click();
 		await expect( controls.chosen ).toContainText( `Zebra chair ${ suffix } Post` );
-		await expect( label ).toHaveValue( pageTitle );
+		await expect( label ).toHaveValue( filledLabel );
 		await label.fill( 'Chair' );
 
 		// A Label already written is not changed.
@@ -392,6 +394,88 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		await search.fill( 'fast' );
 		await results.first().click();
 		await expect( chosen ).toContainText( 'Found for fast Post' );
+	} );
+
+	test( 'a Label filled from a title is the one that is saved', async ( { page } ) => {
+		// Titles as the REST API gives them, and the Label each one gives.
+		const titles = [
+			[ 'Using the &lt;br&gt; tag', 'Using the tag' ],
+			[ 'Shown as &amp;quot; &amp; a &lt; b', 'Shown as &quot; & a < b' ],
+			[ 'I &lt;3 lamps', 'I' ],
+			[ '&lt;a title="x &gt; y"&gt;Links&lt;/a&gt; and &lt;style&gt;p {}&lt;/style&gt;styles', 'Links and styles' ],
+			[ '&lt;br&gt;', '' ],
+		];
+		const postId = createPost( titles.map( ( title, index ) => ( { x: 10 + index * 15, y: 20 } ) ) );
+		const field = await openField( page, postId );
+		const rows = field.getByRole( 'listitem' );
+		await page.route( ( url ) => isPostSearch( url.href ), ( route ) =>
+			route.fulfill( { json: [ { id: zebra.post, title: titles[ Number( searchParams( route.request().url() ).get( 'search' ) ) ][ 0 ], subtype: 'post' } ] } )
+		);
+
+		for ( const [ index, [ , expected ] ] of titles.entries() ) {
+			const { type, search, results, chosen } = linkControls( rows.nth( index ) );
+			await type.selectOption( 'Post' );
+			await search.fill( String( index ) );
+			await results.first().click();
+			await expect( chosen ).toBeVisible();
+			await expect( rows.nth( index ).getByLabel( 'Label' ) ).toHaveValue( expected );
+		}
+
+		// A title of nothing but tags leaves the Label to the editor.
+		await rows.last().getByLabel( 'Label' ).fill( 'Break' );
+		await save( page );
+		const labels = wpEval< Hotspot[] >( `$result = get_post_meta( ${ postId }, 'link_hotspots', true );` ).map( ( { label } ) => label );
+		expect( labels ).toEqual( [ ...titles.slice( 0, -1 ).map( ( [ , expected ] ) => expected ), 'Break' ] );
+	} );
+
+	test( 'the same number of results twice in a row is announced twice', async ( { page } ) => {
+		const postId = createPost( [ { x: 20, y: 20, label: 'Lamp' } ] );
+		const field = await openField( page, postId );
+		const { type, search, results } = linkControls( field.getByRole( 'listitem' ).first() );
+		await type.selectOption( 'Post' );
+		await page.route( ( url ) => isPostSearch( url.href ), ( route ) =>
+			route.fulfill( { json: [ { id: zebra.post, title: `Found for ${ searchParams( route.request().url() ).get( 'search' ) }`, subtype: 'post' } ] } )
+		);
+
+		const status = field.locator( '[role="status"][aria-live]' );
+		await status.evaluate( ( node ) => {
+			const heard: string[] = ( ( window as any ).heard = [] );
+			new MutationObserver( () => {
+				// A screen reader hears only a text that changed.
+				if ( heard.at( -1 ) !== node.textContent ) {
+					heard.push( node.textContent ?? '' );
+				}
+			} ).observe( node, { childList: true, characterData: true, subtree: true } );
+		} );
+		const announced = () => page.evaluate( () => ( window as any ).heard.filter( Boolean ) );
+
+		await search.fill( 'one' );
+		await expect( results ).toHaveText( [ 'Found for one Post' ] );
+		await expect.poll( announced ).toEqual( [ 'Posts found: 1.' ] );
+		await search.fill( 'two' );
+		await expect( results ).toHaveText( [ 'Found for two Post' ] );
+		await expect.poll( announced ).toEqual( [ 'Posts found: 1.', 'Posts found: 1.' ] );
+	} );
+
+	test( 'a saved Link to a post that can no longer be linked says so, and is gone once saved', async ( { page } ) => {
+		// An attachment stands for any post of a type that cannot be linked.
+		const postId = createPost( [
+			{ x: 20, y: 20, label: 'Photo', link: { type: 'post', post_id: imageId, text: '' } },
+			{ x: 50, y: 50, label: 'Chair', link: { type: 'post', post_id: zebra.post, text: '' } },
+		] );
+		const field = await openField( page, postId );
+		const row = ( index: number ) => linkControls( field.getByRole( 'listitem' ).nth( index ) );
+		const notice = /can no longer be linked/;
+
+		await expect( row( 0 ).chosen ).toContainText( `Zebra photo ${ suffix }` );
+		await expect( row( 0 ).chosen ).toContainText( notice );
+		await expect( row( 0 ).remove ).toHaveAccessibleDescription( notice );
+		await expect( row( 1 ).chosen ).toContainText( `Zebra chair ${ suffix } Post` );
+		await expect( row( 1 ).chosen ).not.toContainText( notice );
+
+		await field.getByRole( 'listitem' ).nth( 1 ).getByLabel( 'Label' ).fill( 'Armchair' );
+		await save( page );
+		expect( savedLinks( postId ) ).toEqual( [ null, postLink( zebra.post ) ] );
 	} );
 
 	test( 'a saved Link to a post visitors cannot see shows the post to an editor who can, and survives saving', async ( { page } ) => {

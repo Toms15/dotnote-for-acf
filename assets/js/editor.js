@@ -45,6 +45,7 @@
 			postsFound: 'Posts found: %s.',
 			noTitle: '(no title)',
 			hiddenPost: 'This post was deleted, or you are not allowed to see it.',
+			unlinkable: 'This post can no longer be linked: visitors see no link, and the next save removes it.',
 			postChosen: '%s chosen.',
 			removePost: 'Remove the Link to %s',
 			removeHidden: 'Remove the Link to this post',
@@ -76,8 +77,8 @@
 	const editors = new Set();
 
 	/**
-	 * Title and type label of the posts the editors on the page have shown, by
-	 * ID. Shared and kept for as long as the page is open, as an ACF block may
+	 * Title and type label of the posts the editors on the page have shown, and
+	 * whether they can be linked, by ID. Shared and kept for as long as the page is open, as an ACF block may
 	 * show its fields again from markup older than the Link.
 	 */
 	const knownPosts = new Map();
@@ -163,7 +164,7 @@
 	/**
 	 * Remembers the posts the server describes for a field's saved Links.
 	 *
-	 * @param {string} json Title and type by post ID, as JSON.
+	 * @param {string} json Title, type and whether it can be linked, by post ID, as JSON.
 	 */
 	function rememberPosts( json ) {
 		Object.entries( JSON.parse( json || '{}' ) ).forEach( ( [ id, post ] ) => knownPosts.set( Number( id ), post ) );
@@ -180,6 +181,22 @@
 		const { body } = new DOMParser().parseFromString( html, 'text/html' );
 		body.querySelectorAll( 'script, style' ).forEach( ( node ) => node.remove() );
 		return body.textContent.replace( /\s+/g, ' ' ).trim();
+	}
+
+	/**
+	 * A text as a Label is stored: without what PHP's strip_tags() reads as a
+	 * tag (a "<" followed by anything but a space, up to the next ">" outside
+	 * quotes, or to the end), nor scripts and styles.
+	 *
+	 * @param {string} text Text on one line.
+	 * @return {string} Label.
+	 */
+	function labelText( text ) {
+		return text
+			.replace( /<(script|style)[^>]*>.*?<\/\1>/gi, '' )
+			.replace( /<(?!\s)(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*>?/g, '' )
+			.replace( /\s+/g, ' ' )
+			.trim();
 	}
 
 	/**
@@ -937,12 +954,14 @@
 
 		/**
 		 * Puts a message in the live region once things have been quiet for a
-		 * moment; a newer message replaces one still waiting.
+		 * moment; a newer message replaces one still waiting. The region is
+		 * emptied first: the same text again would not be announced.
 		 *
 		 * @param {string} message Message.
 		 */
 		announce( message ) {
 			window.clearTimeout( this.statusTimer );
+			this.status.textContent = '';
 			this.statusTimer = window.setTimeout( () => {
 				this.status.textContent = message;
 			}, ANNOUNCE_DELAY );
@@ -994,8 +1013,8 @@
 
 		/**
 		 * Links a Hotspot to the post picked from the search. The post's title
-		 * becomes the Label only when there is none: from then on, the Label
-		 * is the editor's.
+		 * becomes the Label, as it will be stored, only when there is none:
+		 * from then on, the Label is the editor's.
 		 *
 		 * @param {number} index Hotspot index.
 		 * @param {Object} post  Post: its ID, title and type.
@@ -1003,11 +1022,12 @@
 		pickPost( index, { id, title, type } ) {
 			const hotspot = this.hotspots[ index ];
 			const row = this.rowAt( index );
-			knownPosts.set( id, { title, type } );
+			knownPosts.set( id, { title, type, linkable: true } );
 			hotspot.link.postId = id;
-			if ( ! hotspot.label.trim() && title ) {
-				row.querySelector( '.dotnote-editor__label' ).value = title;
-				this.setLabel( index, title );
+			const label = labelText( title );
+			if ( ! hotspot.label.trim() && label ) {
+				row.querySelector( '.dotnote-editor__label' ).value = label;
+				this.setLabel( index, label );
 			}
 			this.renderRowPost( row );
 			this.save();
@@ -1086,7 +1106,8 @@
 
 		/**
 		 * Shows the Linked Post of a row's Hotspot with a button to remove it,
-		 * or the search to pick one.
+		 * and a notice when it can no longer be linked; or the search to pick
+		 * one.
 		 *
 		 * @param {HTMLElement} row List row.
 		 */
@@ -1115,6 +1136,11 @@
 				chosen.append( ' ', element( 'span', { className: 'dotnote-editor__post-type', textContent: post.type } ) );
 			}
 			chosen.append( ' ', remove );
+			if ( post && ! post.linkable ) {
+				const notice = element( 'p', { id: `${ id }-notice`, className: 'dotnote-editor__post-notice', textContent: strings.unlinkable } );
+				remove.setAttribute( 'aria-describedby', notice.id );
+				chosen.append( notice );
+			}
 			fields.replaceChildren( caption, chosen );
 		},
 

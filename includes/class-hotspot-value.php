@@ -128,6 +128,9 @@ final class Hotspot_Value {
 	 *                          Link to use, or null for none.
 	 */
 	private static function map_post_links( $raw, callable $replace ): array {
+		$hotspots = self::normalize( $raw );
+		Linked_Post::prime( self::post_ids( $hotspots ) );
+
 		return array_map(
 			static function ( array $hotspot ) use ( $replace ): array {
 				if ( 'post' === ( $hotspot['link']['type'] ?? null ) ) {
@@ -136,8 +139,18 @@ final class Hotspot_Value {
 
 				return $hotspot;
 			},
-			self::normalize( $raw )
+			$hotspots
 		);
+	}
+
+	/**
+	 * The IDs of the posts Hotspots link to.
+	 *
+	 * @param array $hotspots Normalized list.
+	 * @return list<int>
+	 */
+	public static function post_ids( array $hotspots ): array {
+		return array_column( array_column( $hotspots, 'link' ), 'post_id' );
 	}
 
 	/**
