@@ -66,6 +66,35 @@ final class Hotspot_Value {
 	}
 
 	/**
+	 * Encodes a list of Hotspots, or one Hotspot, as JSON to print in an HTML
+	 * attribute with esc_attr().
+	 *
+	 * The function esc_attr() leaves character references in a text as they
+	 * are, and the browser decodes them: a text's own `&quot;` would end its
+	 * string in the JSON, and the next save would lose every Hotspot. So the
+	 * "&" of a reference to a character JSON does not allow in a string (a
+	 * quote, a backslash, or a tab or line break) is written as `\u0026`.
+	 * Other references stay, so an "&" that WordPress stored as `&amp;` (as it
+	 * does for users without `unfiltered_html`) is still read as "&".
+	 *
+	 * @param array $data Normalized Hotspots, or one of them.
+	 * @return string JSON, not escaped for HTML.
+	 */
+	public static function to_attribute_json( array $data ): string {
+		$breaking = '(?:quot|#0*(?:9|10|13|34|92)|#x0*(?:9|a|d|22|5c));';
+
+		return (string) preg_replace_callback(
+			"/&(?:amp;)?{$breaking}/i",
+			// Asks esc_attr() what it leaves: in WordPress 6.8 it also turns
+			// `&amp;#34;` into a reference to a quote.
+			static fn ( array $reference ): string => preg_match( "/&{$breaking}/i", esc_attr( $reference[0] ) )
+				? '\u0026' . substr( $reference[0], 1 )
+				: $reference[0],
+			(string) wp_json_encode( $data )
+		);
+	}
+
+	/**
 	 * Normalizes one entry, or returns null when it is not a Hotspot.
 	 *
 	 * @param mixed $entry Raw entry.

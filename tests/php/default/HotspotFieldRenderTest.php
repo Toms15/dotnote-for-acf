@@ -205,6 +205,70 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * The button's data, which the `dotnote:open` event carries, stays the
+	 * Hotspot it stands for when a text has character references that would
+	 * break its JSON, such as a literal `&quot;`.
+	 *
+	 * @dataProvider provide_json_breaking_texts
+	 *
+	 * @param string $text     Stored text.
+	 * @param string $expected Text the event carries.
+	 */
+	public function test_the_button_carries_json_breaking_references( string $text, string $expected ): void {
+		$this->assertEquals(
+			array(
+				'x'           => 10,
+				'y'           => 20,
+				'label'       => $expected,
+				'description' => $expected,
+			),
+			json_decode( $this->read_attribute( $this->render_text( $text ), '//button', 'data-hotspot' ), true )
+		);
+	}
+
+	/**
+	 * The button's markup is the same as in 1.0.1 for texts that never broke
+	 * its JSON: the event carries an author's `&`, stored as `&amp;`, as `&`.
+	 *
+	 * @dataProvider provide_harmless_texts
+	 *
+	 * @param string $text Stored text.
+	 */
+	public function test_harmless_references_keep_the_markup_of_the_button( string $text ): void {
+		$hotspot = array(
+			'x'           => 10.0,
+			'y'           => 20.0,
+			'label'       => $text,
+			'description' => $text,
+		);
+
+		$this->assertStringContainsString( ' data-hotspot="' . esc_attr( wp_json_encode( $hotspot ) ) . '"', $this->render_text( $text ) );
+	}
+
+	/**
+	 * Renders one Hotspot with a text as its Label and Description.
+	 *
+	 * @param string $text Text.
+	 */
+	private function render_text( string $text ): string {
+		return dotnote_render(
+			'hotspots',
+			$this->create_post_with_hotspots(
+				wp_slash(
+					array(
+						array(
+							'x'           => 10,
+							'y'           => 20,
+							'label'       => $text,
+							'description' => $text,
+						),
+					)
+				)
+			)
+		);
+	}
+
+	/**
 	 * The shortcode, dotnote_render() and dotnote_render_hotspots()
 	 * produce identical markup for a field in a field group.
 	 */

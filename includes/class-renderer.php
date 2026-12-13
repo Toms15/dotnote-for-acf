@@ -127,7 +127,7 @@ final class Renderer {
 			. '<div class="dotnote__popover" id="%2$s" popover="auto"><p class="dotnote__popover-label"%6$s>%4$s</p>%5$s%7$s</div>',
 			esc_attr( sprintf( 'left: %s%%; top: %s%%;', self::number( $hotspot['x'] ), self::number( $hotspot['y'] ) ) ),
 			esc_attr( $popover_id ),
-			esc_attr( (string) wp_json_encode( $data ) ),
+			esc_attr( Hotspot_Value::to_attribute_json( $data ) ),
 			esc_html( $name ),
 			$description,
 			'' !== $label_id ? sprintf( ' id="%s"', esc_attr( $label_id ) ) : '',

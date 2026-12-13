@@ -117,6 +117,78 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * A text whose character references would break the JSON in the hidden
+	 * input, such as a literal `&quot;`, loses nothing: the editor gets every
+	 * Hotspot with its own texts, and saving the form again keeps them.
+	 *
+	 * @dataProvider provide_json_breaking_texts
+	 *
+	 * @param string $text     Stored text.
+	 * @param string $expected Text the editor shows.
+	 */
+	public function test_json_breaking_references_survive_the_editor( string $text, string $expected ): void {
+		$hotspot  = static fn ( string $label, string $description ) => array(
+			'x'           => 25.0,
+			'y'           => 50.0,
+			'label'       => $label,
+			'description' => $description,
+		);
+		$hotspots = array( $hotspot( $text, '' ), $hotspot( 'Lamp', $text ), $hotspot( 'Unrelated "chair", Q &amp; A', '' ) );
+		// Only the keys above, whatever else a Hotspot has.
+		$known = static fn ( $hotspots ) => array_map( static fn ( $saved ) => array_intersect_key( $saved, $hotspot( '', '' ) ), $hotspots );
+		$this->save_hotspots( $this->post_id, wp_slash( $hotspots ) );
+		$this->assertSame( $hotspots, $known( get_field( 'hotspots', $this->post_id ) ), 'Stored as written.' );
+
+		$shown = array( $hotspot( $expected, '' ), $hotspot( 'Lamp', $expected ), $hotspot( 'Unrelated "chair", Q & A', '' ) );
+		$value = $this->read_attribute( $this->editor_markup(), '//input[@type="hidden"]', 'value' );
+		$this->assertEquals( $shown, $known( json_decode( $value, true ) ), 'The editor gets every Hotspot.' );
+
+		$this->save_hotspots( $this->post_id, wp_slash( $value ) );
+		$this->assertSame( $shown, $known( get_field( 'hotspots', $this->post_id ) ), 'Saving again loses nothing.' );
+	}
+
+	/**
+	 * Texts that never broke the JSON reach the editor in the same markup as
+	 * in 1.0.1: an author's `&`, stored as `&amp;`, shows as `&`.
+	 *
+	 * @dataProvider provide_harmless_texts
+	 *
+	 * @param string $text Stored text.
+	 */
+	public function test_harmless_references_keep_their_markup_in_the_editor( string $text ): void {
+		$this->save_hotspots(
+			$this->post_id,
+			wp_slash(
+				array(
+					array(
+						'x'           => 25,
+						'y'           => 50,
+						'label'       => $text,
+						'description' => $text,
+					),
+				)
+			)
+		);
+
+		$this->assertStringContainsString(
+			' value="' . esc_attr( wp_json_encode( get_field( 'hotspots', $this->post_id ) ) ) . '"',
+			$this->editor_markup()
+		);
+	}
+
+	/**
+	 * The Hotspot Field as ACF renders it in the post's edit form.
+	 */
+	private function editor_markup(): string {
+		$field          = acf_get_field( 'field_hotspot_tests_hotspots' );
+		$field['value'] = acf_get_value( $this->post_id, $field );
+		ob_start();
+		acf_render_field_wrap( $field );
+
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Positions are clamped to 0–100 and rounded to two decimals.
 	 */
 	public function test_positions_are_clamped_and_rounded(): void {
