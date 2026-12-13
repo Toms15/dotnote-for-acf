@@ -17,16 +17,31 @@ defined( 'ABSPATH' ) || exit;
 final class Hotspot_Value {
 
 	/**
+	 * Schemes a URL Link may have.
+	 */
+	public const URL_SCHEMES = array( 'http', 'https', 'mailto', 'tel' );
+
+	/**
+	 * How often a URL is decoded and sanitized before giving up on it.
+	 */
+	private const MAX_URL_PASSES = 10;
+
+	/**
 	 * Turns raw input into a list of Hotspots.
 	 *
 	 * Accepts a list or its JSON encoding (as the editor submits it). Each
-	 * Hotspot becomes `{ x: float, y: float, label: string, description: string }`
+	 * Hotspot becomes
+	 * `{ x: float, y: float, label: string, description: string, link: ?array }`
 	 * with positions clamped to 0–100 and rounded to two decimals, and HTML
 	 * stripped from the text (Description keeps its line breaks). Entries that
 	 * are not Hotspots are dropped; order is kept.
 	 *
+	 * A Link is accepted both as stored and as get_field() returns it, as
+	 * dotnote_render_hotspots() receives the latter: normalizing a normalized
+	 * list changes nothing. A Link that is not valid becomes null.
+	 *
 	 * @param mixed $raw Raw value.
-	 * @return list<array{x: float, y: float, label: string, description: string}>
+	 * @return list<array{x: float, y: float, label: string, description: string, link: array{type: string, url: string, text: string}|null}>
 	 */
 	public static function normalize( $raw ): array {
 		if ( is_string( $raw ) ) {
@@ -83,7 +98,7 @@ final class Hotspot_Value {
 	 * Normalizes one entry, or returns null when it is not a Hotspot.
 	 *
 	 * @param mixed $entry Raw entry.
-	 * @return array{x: float, y: float, label: string, description: string}|null
+	 * @return array{x: float, y: float, label: string, description: string, link: array{type: string, url: string, text: string}|null}|null
 	 */
 	private static function normalize_hotspot( $entry ): ?array {
 		if ( ! is_array( $entry ) || ! isset( $entry['x'], $entry['y'] ) ) {
@@ -102,6 +117,93 @@ final class Hotspot_Value {
 			'y'           => self::position( $entry['y'] ),
 			'label'       => self::text( (string) $label, false ),
 			'description' => self::text( (string) $description, true ),
+			'link'        => self::link( $entry['link'] ?? null ),
+		);
+	}
+
+	/**
+	 * Normalizes a Link, keeping only what belongs to its type, or returns
+	 * null when it is missing, half-done or not allowed.
+	 *
+	 * @param mixed $raw Raw Link, as stored or as get_field() returns it.
+	 * @return array{type: string, url: string, text: string}|null
+	 */
+	private static function link( $raw ): ?array {
+		if ( ! is_array( $raw ) || 'url' !== ( $raw['type'] ?? null ) ) {
+			return null;
+		}
+
+		$url  = $raw['url'] ?? '';
+		$url  = is_string( $url ) ? self::url( $url ) : '';
+		$text = $raw['text'] ?? '';
+
+		if ( '' === $url ) {
+			return null;
+		}
+
+		return array(
+			'type' => 'url',
+			'url'  => $url,
+			'text' => is_scalar( $text ) ? self::text( (string) $text, false ) : '',
+		);
+	}
+
+	/**
+	 * A URL a Link may point to: an `http(s)`, `mailto:` or `tel:` address, or
+	 * a site path starting with `/`.
+	 *
+	 * @param string $url Raw URL.
+	 * @return string The URL, or an empty string when it is not allowed.
+	 */
+	private static function url( string $url ): string {
+		$url     = wp_check_invalid_utf8( $url );
+		$schemes = implode( '|', self::URL_SCHEMES );
+		$passes  = 0;
+
+		// Sanitizing removes characters, which can put a new character
+		// reference together: repeat until nothing changes. Only a contrived
+		// address needs more than a few passes, and a `clean_url` filter could
+		// change it forever, so give up on one that does not settle.
+		do {
+			if ( ++$passes > self::MAX_URL_PASSES ) {
+				return '';
+			}
+
+			$before = $url;
+			$url    = trim( self::decode_references( $url ) );
+
+			// Before sanitizing, as esc_url_raw() puts "http://" in front of an
+			// address without a scheme.
+			if ( ! preg_match( "~^(?:/|(?:{$schemes}):)~i", $url ) ) {
+				return '';
+			}
+
+			$url = esc_url_raw( $url, self::URL_SCHEMES );
+		} while ( $url !== $before );
+
+		// After sanitizing, as that removes characters: browsers read "//host"
+		// as another site, not as a path.
+		return preg_match( '~^(?:/(?!/)|https?://[^/?#]|(?:mailto|tel):.)~i', $url ) ? $url : '';
+	}
+
+	/**
+	 * Decodes ampersands and numeric character references, as a browser does
+	 * with a link's address: "/&#47;host" is "//host" to it. WordPress also
+	 * encodes the ampersands of an ACF block saved by a user without the
+	 * `unfiltered_html` capability. Other named references stay: esc_url() keeps
+	 * none that stands for a slash, a tab or a line break.
+	 *
+	 * Not wp_kses_decode_entities(), which only knows single-byte characters.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function decode_references( string $url ): string {
+		$url = (string) preg_replace( '/&(?:(?:amp|#0*38|#x0*26);)+/i', '&', $url );
+
+		return (string) preg_replace_callback(
+			'/&#(?:[0-9]+|x[0-9a-f]+);/i',
+			static fn ( array $reference ): string => html_entity_decode( $reference[0], ENT_QUOTES | ENT_HTML401, 'UTF-8' ),
+			$url
 		);
 	}
 
