@@ -207,6 +207,29 @@ test.describe( 'Frontend Popover', () => {
 		expect( await page.evaluate( () => ( window as any ).hotspotEvents.length ) ).toBe( 1 );
 	} );
 
+	test( 'dotnote:open carries a Label and a Description with a literal &quot;', async ( { page } ) => {
+		const text = 'Write &quot; for "';
+		const quotedPostId = wpEval< number >( `
+			$id = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Literal quot e2e ${ suffix }', 'post_content' => '[dotnote name="popover_hotspots"]' ) );
+			update_field( '${ imageFieldKey }', ${ imageId }, $id );
+			update_field( '${ hotspotFieldKey }', array( array( 'x' => 50, 'y' => 50, 'label' => '${ text }', 'description' => '${ text }' ) ), $id );
+			$result = $id;
+		` );
+
+		try {
+			await page.goto( `/?p=${ quotedPostId }` );
+			await page.evaluate( () => {
+				document.addEventListener( 'dotnote:open', ( event ) => {
+					( window as any ).openedHotspot = ( event as CustomEvent ).detail.hotspot;
+				} );
+			} );
+			await page.locator( '.dotnote' ).getByRole( 'button' ).click();
+			expect( await page.evaluate( () => ( window as any ).openedHotspot ) ).toMatchObject( { x: 50, y: 50, label: text, description: text } );
+		} finally {
+			wpEval( `$result = (bool) wp_delete_post( ${ quotedPostId }, true );` );
+		}
+	} );
+
 	test( 'cancelling dotnote:open keeps the Popover closed', async ( { page } ) => {
 		const lamp = await openPage( page, 'Lamp' );
 		const rug = hotspot( page, 'Rug' );

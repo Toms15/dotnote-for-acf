@@ -61,7 +61,7 @@ class Hotspot_Field extends \acf_field {
 			'<div class="dotnote-editor" data-linked-image-field="%1$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
 			esc_attr( $field['linked_image_field'] ?? '' ),
 			esc_attr( $field['name'] ),
-			esc_attr( (string) wp_json_encode( Hotspot_Value::normalize( $field['value'] ?? array() ) ) ),
+			esc_attr( Hotspot_Value::to_attribute_json( Hotspot_Value::normalize( $field['value'] ?? array() ) ) ),
 			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'dotnote-for-acf' )
 		);
 	}
