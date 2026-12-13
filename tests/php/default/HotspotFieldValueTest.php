@@ -113,6 +113,68 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * Text that looks like a character reference, such as a literal `&quot;`,
+	 * reaches the editor as written: the list in the hidden input stays valid
+	 * JSON, and saving the form again loses nothing.
+	 *
+	 * @dataProvider provide_character_references
+	 *
+	 * @param string $key Text to test: "label" or "description".
+	 */
+	public function test_literal_character_references_survive_the_editor( string $key ): void {
+		$hotspots = array(
+			array(
+				'x'           => 25.0,
+				'y'           => 50.0,
+				'label'       => 'Lamp',
+				'description' => '',
+			),
+			array(
+				'x'           => 75.0,
+				'y'           => 50.0,
+				'label'       => 'Unrelated "chair"',
+				'description' => '',
+			),
+		);
+
+		$hotspots[0][ $key ] = 'Write &quot; or &#34; for ", &amp;quot; for &quot; & &lt;b&gt;';
+		$this->save_hotspots( $this->post_id, wp_slash( $hotspots ) );
+		$stored = get_field( 'hotspots', $this->post_id );
+		$this->assertSame( $hotspots[0][ $key ], $stored[0][ $key ], 'Stored as written.' );
+
+		$field          = acf_get_field( 'field_hotspot_tests_hotspots' );
+		$field['value'] = acf_get_value( $this->post_id, $field );
+		ob_start();
+		acf_render_field_wrap( $field );
+		$html = (string) ob_get_clean();
+
+		$document = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$document->loadHTML( '<?xml encoding="utf-8"?><body>' . $html . '</body>' );
+		libxml_clear_errors();
+		$value = ( new DOMXPath( $document ) )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
+
+		$submitted = json_decode( $value, true );
+		$this->assertIsArray( $submitted, 'The editor gets valid JSON.' );
+		$this->assertSame( array_column( $hotspots, $key ), array_column( $submitted, $key ), 'The editor gets the text as written.' );
+
+		$this->save_hotspots( $this->post_id, wp_slash( $value ) );
+		$this->assertSame( $stored, get_field( 'hotspots', $this->post_id ), 'Saving again changes nothing.' );
+	}
+
+	/**
+	 * The texts of a Hotspot.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_character_references(): array {
+		return array(
+			'in a Label'       => array( 'label' ),
+			'in a Description' => array( 'description' ),
+		);
+	}
+
+	/**
 	 * Positions are clamped to 0–100 and rounded to two decimals.
 	 */
 	public function test_positions_are_clamped_and_rounded(): void {

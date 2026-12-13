@@ -205,6 +205,45 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * The button's data, which the `dotnote:open` event carries, has the texts
+	 * get_field() returns, also when they look like character references.
+	 */
+	public function test_the_button_carries_literal_character_references(): void {
+		$text     = 'Write &quot; or &#34; for ", &amp;quot; for &quot; & &lt;b&gt;';
+		$post_id  = $this->create_post_with_hotspots(
+			array(
+				array(
+					'x'     => 10,
+					'y'     => 20,
+					'label' => $text,
+				),
+				array(
+					'x'           => 30,
+					'y'           => 40,
+					'label'       => 'Lamp',
+					'description' => $text,
+				),
+			)
+		);
+		$document = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$document->loadHTML( '<?xml encoding="utf-8"?><body>' . dotnote_render( 'hotspots', $post_id ) . '</body>' );
+		libxml_clear_errors();
+
+		$hotspots = get_field( 'hotspots', $post_id );
+		$this->assertSame( $text, $hotspots[0]['label'] );
+		$this->assertSame( $text, $hotspots[1]['description'] );
+
+		foreach ( $document->getElementsByTagName( 'button' ) as $index => $button ) {
+			$data = json_decode( $button->getAttribute( 'data-hotspot' ), true );
+
+			$this->assertIsArray( $data, 'Valid JSON.' );
+			$this->assertSame( $hotspots[ $index ]['label'], $data['label'] );
+			$this->assertSame( $hotspots[ $index ]['description'], $data['description'] );
+		}
+	}
+
+	/**
 	 * The shortcode, dotnote_render() and dotnote_render_hotspots()
 	 * produce identical markup for a field in a field group.
 	 */
