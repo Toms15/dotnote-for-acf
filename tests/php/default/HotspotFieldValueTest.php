@@ -117,65 +117,79 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * Text that looks like a character reference, such as a literal `&quot;`,
-	 * reaches the editor as written: the list in the hidden input stays valid
-	 * JSON, and saving the form again loses nothing.
+	 * A text whose character references would break the JSON in the hidden
+	 * input, such as a literal `&quot;`, loses nothing: the editor gets every
+	 * Hotspot with its own texts, and saving the form again keeps them.
 	 *
-	 * @dataProvider provide_character_references
+	 * @dataProvider provide_json_breaking_texts
 	 *
-	 * @param string $key Text to test: "label" or "description".
+	 * @param string $text     Stored text.
+	 * @param string $expected Text the editor shows.
 	 */
-	public function test_literal_character_references_survive_the_editor( string $key ): void {
-		$hotspots = array(
-			array(
-				'x'           => 25.0,
-				'y'           => 50.0,
-				'label'       => 'Lamp',
-				'description' => '',
-			),
-			array(
-				'x'           => 75.0,
-				'y'           => 50.0,
-				'label'       => 'Unrelated "chair"',
-				'description' => '',
-			),
+	public function test_json_breaking_references_survive_the_editor( string $text, string $expected ): void {
+		$hotspot  = static fn ( string $label, string $description, ?array $link = null ) => array(
+			'x'           => 25.0,
+			'y'           => 50.0,
+			'label'       => $label,
+			'description' => $description,
+			'link'        => $link,
+		);
+		$link     = static fn ( string $link_text ) => array(
+			'type' => 'url',
+			'url'  => 'https://example.com/?a=1&b=2',
+			'text' => $link_text,
+		);
+		$hotspots = array( $hotspot( $text, '' ), $hotspot( 'Lamp', $text ), $hotspot( 'Sofa', '', $link( $text ) ), $hotspot( 'Unrelated "chair", Q &amp; A', '' ) );
+		$this->save_hotspots( $this->post_id, wp_slash( $hotspots ) );
+		$this->assertSame( $hotspots, get_field( 'hotspots', $this->post_id ), 'Stored as written.' );
+
+		$shown = array( $hotspot( $expected, '' ), $hotspot( 'Lamp', $expected ), $hotspot( 'Sofa', '', $link( $expected ) ), $hotspot( 'Unrelated "chair", Q & A', '' ) );
+		$value = $this->read_attribute( $this->editor_markup(), '//input[@type="hidden"]', 'value' );
+		$this->assertEquals( $shown, json_decode( $value, true ), 'The editor gets every Hotspot.' );
+
+		$this->save_hotspots( $this->post_id, wp_slash( $value ) );
+		$this->assertSame( $shown, get_field( 'hotspots', $this->post_id ), 'Saving again loses nothing.' );
+	}
+
+	/**
+	 * Texts that never broke the JSON reach the editor in the same markup as
+	 * in 1.0.1: an author's `&`, stored as `&amp;`, shows as `&`.
+	 *
+	 * @dataProvider provide_harmless_texts
+	 *
+	 * @param string $text Stored text.
+	 */
+	public function test_harmless_references_keep_their_markup_in_the_editor( string $text ): void {
+		$this->save_hotspots(
+			$this->post_id,
+			wp_slash(
+				array(
+					array(
+						'x'           => 25,
+						'y'           => 50,
+						'label'       => $text,
+						'description' => $text,
+					),
+				)
+			)
 		);
 
-		$hotspots[0][ $key ] = 'Write &quot; or &#34; for ", &amp;quot; for &quot; & &lt;b&gt;';
-		$this->save_hotspots( $this->post_id, wp_slash( $hotspots ) );
-		$stored = get_field( 'hotspots', $this->post_id );
-		$this->assertSame( $hotspots[0][ $key ], $stored[0][ $key ], 'Stored as written.' );
+		$this->assertStringContainsString(
+			' value="' . esc_attr( wp_json_encode( get_field( 'hotspots', $this->post_id ) ) ) . '"',
+			$this->editor_markup()
+		);
+	}
 
+	/**
+	 * The Hotspot Field as ACF renders it in the post's edit form.
+	 */
+	private function editor_markup(): string {
 		$field          = acf_get_field( 'field_hotspot_tests_hotspots' );
 		$field['value'] = acf_get_value( $this->post_id, $field );
 		ob_start();
 		acf_render_field_wrap( $field );
-		$html = (string) ob_get_clean();
 
-		$document = new DOMDocument();
-		libxml_use_internal_errors( true );
-		$document->loadHTML( '<?xml encoding="utf-8"?><body>' . $html . '</body>' );
-		libxml_clear_errors();
-		$value = ( new DOMXPath( $document ) )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
-
-		$submitted = json_decode( $value, true );
-		$this->assertIsArray( $submitted, 'The editor gets valid JSON.' );
-		$this->assertSame( array_column( $hotspots, $key ), array_column( $submitted, $key ), 'The editor gets the text as written.' );
-
-		$this->save_hotspots( $this->post_id, wp_slash( $value ) );
-		$this->assertSame( $stored, get_field( 'hotspots', $this->post_id ), 'Saving again changes nothing.' );
-	}
-
-	/**
-	 * The texts of a Hotspot.
-	 *
-	 * @return array<string, array{string}>
-	 */
-	public static function provide_character_references(): array {
-		return array(
-			'in a Label'       => array( 'label' ),
-			'in a Description' => array( 'description' ),
-		);
+		return (string) ob_get_clean();
 	}
 
 	/**
