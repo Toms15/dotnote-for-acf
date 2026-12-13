@@ -5,6 +5,7 @@ import {
 	blockEditForm,
 	blockPreview,
 	clickAt,
+	closeExpandedEditor,
 	createPostWithBlocks,
 	editorCanvas,
 	editorCanvasFrame,
@@ -12,6 +13,7 @@ import {
 	isEditorIframed,
 	loadedImage,
 	openBlockEditor,
+	openExpandedEditor,
 	selectBlock,
 	selectedBlockId,
 	TEST_BLOCKS,
@@ -86,15 +88,19 @@ function markerPosition( marker: Locator ): Promise< { left: number; top: number
 }
 
 /**
- * Saves the post in the block editor and waits until it is saved.
+ * Saves the post in the block editor and waits until it is saved. The editor
+ * may count the post as changed again by then: when the input the editor typed
+ * in loses focus, ACF writes the same data to a version 2 block once more.
  *
  * @param page Playwright page.
  */
 async function saveBlocks( page: Page ): Promise< void > {
+	const saved = page.waitForResponse( ( response ) => response.request().method() === 'POST' && /\/wp\/v2\/posts\/\d+([?&]|$)/.test( decodeURIComponent( response.url() ) ) );
 	await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: /^(Save|Update)$/ } ).click();
+	expect( ( await saved ).ok(), 'the post is saved' ).toBe( true );
 	await page.waitForFunction( () => {
-		const editor = ( window as any ).wp.data.select( 'core/editor' );
-		return ! editor.isSavingPost() && ! editor.isEditedPostDirty();
+		const { select } = ( window as any ).wp.data;
+		return ! select( 'core/editor' ).isSavingPost() && ! select( 'core/edit-post' ).isSavingMetaBoxes();
 	} );
 }
 
@@ -149,6 +155,28 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 
 	for ( const { version, name } of TEST_BLOCKS ) {
 		test.describe( `ACF block version ${ version }`, () => {
+			test( 'the text an editor pastes or types last is in the preview and is saved', async ( { page } ) => {
+				const postId = createPost( [ { name, image: images.block, hotspots: [ { x: 30, y: 40, label: 'Lamp' } ] } ] );
+				const row = async () => ( await selectBlock( page, 0 ) ).getByRole( 'listitem' );
+				const popover = ( rendered: Locator ) => rendered.locator( '.dotnote [popover]' );
+
+				// fill() enters the whole text at once, like a paste: one
+				// event, and nothing after it that could update the block.
+				await openBlockEditor( page, postId );
+				await ( await row() ).getByLabel( 'Label' ).fill( 'Brass lamp' );
+				await expectRendered( blockPreview( page, 0 ), [ { name: 'Brass lamp', left: 30, top: 40 } ] );
+
+				// Typed key by key, the last character counts too.
+				await ( await row() ).getByLabel( 'Description' ).pressSequentially( 'Made in 1920', { delay: 50 } );
+				await expect( popover( blockPreview( page, 0 ) ) ).toContainText( 'Made in 1920' );
+
+				await saveBlocks( page );
+				await page.goto( `/?p=${ postId }` );
+				const rendered = page.locator( '.hotspot-test-block' );
+				await expectRendered( rendered, [ { name: 'Brass lamp', left: 30, top: 40 } ] );
+				await expect( popover( rendered ) ).toContainText( 'Made in 1920' );
+			} );
+
 			test( 'an editor places, moves, reorders and removes Hotspots on the block’s image; the preview follows and visitors see the result', async ( { page } ) => {
 				const postId = createPost( [ { name, image: images.block, hotspots: [] } ] );
 				await openBlockEditor( page, postId );
@@ -359,8 +387,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		await openBlockEditor( page, postId );
 		await selectBlock( page, 0 );
 
-		await page.getByRole( 'button', { name: 'Open Expanded Editor' } ).click();
-		const dialog = page.getByRole( 'dialog' );
+		const dialog = await openExpandedEditor( page );
 		const field = dialog.locator( '.acf-field-dotnote-hotspot' );
 		const image = await expectImage( field, images.block );
 		// The dialog slides into place: click once the image stands still.
@@ -390,8 +417,7 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 			{ name: 'Chair', left: 70, top: 60 },
 		];
 		await expectRendered( blockPreview( page, 0 ), expected );
-		await dialog.getByRole( 'button', { name: 'Done' } ).click();
-		await expect( dialog ).toBeHidden();
+		await closeExpandedEditor( dialog );
 		await expectRendered( blockPreview( page, 0 ), expected );
 
 		// The block settings sidebar shows the same Hotspots.
