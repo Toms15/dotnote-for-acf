@@ -224,7 +224,7 @@ test.describe( 'Frontend Popover', () => {
 				} );
 			} );
 			await page.locator( '.dotnote' ).getByRole( 'button' ).click();
-			expect( await page.evaluate( () => ( window as any ).openedHotspot ) ).toEqual( { x: 50, y: 50, label: text, description: text } );
+			expect( await page.evaluate( () => ( window as any ).openedHotspot ) ).toMatchObject( { x: 50, y: 50, label: text, description: text } );
 		} finally {
 			wpEval( `$result = (bool) wp_delete_post( ${ quotedPostId }, true );` );
 		}

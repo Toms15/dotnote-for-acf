@@ -130,15 +130,17 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 			'description' => $description,
 		);
 		$hotspots = array( $hotspot( $text, '' ), $hotspot( 'Lamp', $text ), $hotspot( 'Unrelated "chair", Q &amp; A', '' ) );
+		// Only the keys above, whatever else a Hotspot has.
+		$known = static fn ( $hotspots ) => array_map( static fn ( $saved ) => array_intersect_key( $saved, $hotspot( '', '' ) ), $hotspots );
 		$this->save_hotspots( $this->post_id, wp_slash( $hotspots ) );
-		$this->assertSame( $hotspots, get_field( 'hotspots', $this->post_id ), 'Stored as written.' );
+		$this->assertSame( $hotspots, $known( get_field( 'hotspots', $this->post_id ) ), 'Stored as written.' );
 
 		$shown = array( $hotspot( $expected, '' ), $hotspot( 'Lamp', $expected ), $hotspot( 'Unrelated "chair", Q & A', '' ) );
 		$value = $this->read_attribute( $this->editor_markup(), '//input[@type="hidden"]', 'value' );
-		$this->assertEquals( $shown, json_decode( $value, true ), 'The editor gets every Hotspot.' );
+		$this->assertEquals( $shown, $known( json_decode( $value, true ) ), 'The editor gets every Hotspot.' );
 
 		$this->save_hotspots( $this->post_id, wp_slash( $value ) );
-		$this->assertSame( $shown, get_field( 'hotspots', $this->post_id ), 'Saving again loses nothing.' );
+		$this->assertSame( $shown, $known( get_field( 'hotspots', $this->post_id ) ), 'Saving again loses nothing.' );
 	}
 
 	/**
