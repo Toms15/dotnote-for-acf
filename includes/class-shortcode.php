@@ -66,8 +66,9 @@ final class Shortcode {
 	 * Whether visitors may see a Hotspot Field read from another post than
 	 * the one can_show() checked: a field of a have_rows() row is read from
 	 * the loop's post, which a theme may have opened on any post. In a
-	 * preview ACF reads the checked post's fields from its latest revision,
-	 * which counts as the checked post.
+	 * preview ACF may read the checked post's fields from a revision of it
+	 * (since ACF 6.8.13 the current user's autosave when that has ACF values,
+	 * before that the latest revision), which counts as the checked post.
 	 *
 	 * @param int|string $source_id ACF post ID the field was read from.
 	 * @param int|null   $post_id   Requested post ID; null for the current post.
@@ -107,9 +108,10 @@ final class Shortcode {
 		}
 
 		// The current post's own Hotspots show even before it is published. In
-		// a preview the current post stays the previewed post (ACF maps its ID
-		// to the latest revision when reading fields); a current post that is
-		// itself a revision counts as its parent.
+		// a preview the current post stays the previewed post (when reading
+		// fields, ACF maps its ID to the revision being previewed, if any: see
+		// can_show_source()); a current post that is itself a revision counts
+		// as its parent.
 		$is_current = $current_id && in_array( $post_id, array( $current_id, (int) wp_is_post_revision( $current_id ) ), true );
 
 		return $is_current || is_post_publicly_viewable( $post_id );

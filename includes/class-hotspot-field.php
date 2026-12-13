@@ -52,18 +52,42 @@ class Hotspot_Field extends \acf_field {
 	/**
 	 * Renders the editor container. The editor script builds the image, the
 	 * markers and the list of Hotspots inside it and keeps the hidden input,
-	 * which holds the list as JSON, up to date.
+	 * which holds the list as JSON, up to date. The value only has the IDs of
+	 * Linked Posts: the container also carries the title and type of those the
+	 * user can see.
 	 *
 	 * @param array $field The field being rendered.
 	 */
 	public function render_field( $field ): void {
+		$hotspots = Hotspot_Value::normalize( $field['value'] ?? array() );
+
 		printf(
-			'<div class="dotnote-editor" data-linked-image-field="%1$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
+			'<div class="dotnote-editor" data-linked-image-field="%1$s" data-linked-posts="%5$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
 			esc_attr( $field['linked_image_field'] ?? '' ),
 			esc_attr( $field['name'] ),
-			esc_attr( Hotspot_Value::to_attribute_json( Hotspot_Value::normalize( $field['value'] ?? array() ) ) ),
-			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'dotnote-for-acf' )
+			esc_attr( Hotspot_Value::to_attribute_json( $hotspots ) ),
+			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'dotnote-for-acf' ),
+			// Encoded, as esc_attr() would leave a title's own "&quot;" as it is.
+			esc_attr( (string) wp_json_encode( (object) self::linked_posts( $hotspots ), JSON_HEX_AMP | JSON_HEX_QUOT ) )
 		);
+	}
+
+	/**
+	 * What the editor shows of the Linked Posts the current user can see.
+	 *
+	 * @param array $hotspots Normalized Hotspots.
+	 * @return array<int, array{title: string, type: string, linkable: bool}> By post ID.
+	 */
+	private static function linked_posts( array $hotspots ): array {
+		$posts    = array();
+		$post_ids = array_unique( Hotspot_Value::post_ids( $hotspots ) );
+		Linked_Post::prime( $post_ids );
+
+		foreach ( $post_ids as $post_id ) {
+			$posts[ $post_id ] = Linked_Post::describe( $post_id );
+		}
+
+		return array_filter( $posts );
 	}
 
 	/**
@@ -80,7 +104,7 @@ class Hotspot_Field extends \acf_field {
 		wp_enqueue_script(
 			self::EDITOR_HANDLE,
 			plugins_url( 'assets/js/editor.js', PLUGIN_FILE ),
-			array( 'acf-input' ),
+			array( 'acf-input', 'wp-api-fetch' ),
 			VERSION,
 			true
 		);
@@ -96,7 +120,24 @@ class Hotspot_Field extends \acf_field {
 				'description'  => __( 'Description', 'dotnote-for-acf' ),
 				'link'         => __( 'Link', 'dotnote-for-acf' ),
 				'linkNone'     => _x( 'None', 'no Link', 'dotnote-for-acf' ),
+				'linkPost'     => __( 'Post', 'dotnote-for-acf' ),
 				'linkUrl'      => __( 'URL', 'dotnote-for-acf' ),
+				'postTypes'    => (object) Linked_Post::post_types(),
+				'searchPosts'  => __( 'Search posts', 'dotnote-for-acf' ),
+				'searchHelp'   => __( 'Type part of a title, then choose a post with the arrow keys and Enter, or click it.', 'dotnote-for-acf' ),
+				'searching'    => __( 'Searching…', 'dotnote-for-acf' ),
+				'searchFailed' => __( 'The search failed. Please try again.', 'dotnote-for-acf' ),
+				'noPosts'      => __( 'No posts found.', 'dotnote-for-acf' ),
+				/* translators: %s: number of posts in the list of search results. */
+				'postsFound'   => __( 'Posts found: %s.', 'dotnote-for-acf' ),
+				'noTitle'      => __( '(no title)', 'dotnote-for-acf' ),
+				'hiddenPost'   => __( 'This post was deleted, or you are not allowed to see it.', 'dotnote-for-acf' ),
+				'unlinkable'   => __( 'This post can no longer be linked: visitors see no link, and the next save removes it.', 'dotnote-for-acf' ),
+				/* translators: %s: title of the Linked Post. */
+				'postChosen'   => __( '%s chosen.', 'dotnote-for-acf' ),
+				/* translators: %s: title of the Linked Post. */
+				'removePost'   => __( 'Remove the Link to %s', 'dotnote-for-acf' ),
+				'removeHidden' => __( 'Remove the Link to this post', 'dotnote-for-acf' ),
 				'address'      => __( 'Address', 'dotnote-for-acf' ),
 				'addressHelp'  => __( 'Starts with https://, http://, mailto: or tel:, or with / for a page of this site. Any other address is not saved.', 'dotnote-for-acf' ),
 				'linkText'     => __( 'Link Text', 'dotnote-for-acf' ),
@@ -204,10 +245,10 @@ class Hotspot_Field extends \acf_field {
 	 */
 	public function update_value( $value, $post_id, $field ): array {
 		if ( self::is_block( $post_id ) ) {
-			return Hotspot_Value::normalize( $value );
+			return Hotspot_Value::to_store( $value );
 		}
 
-		return wp_slash( Hotspot_Value::normalize( self::unslash( $value ) ) );
+		return wp_slash( Hotspot_Value::to_store( self::unslash( $value ) ) );
 	}
 
 	/**
@@ -242,7 +283,9 @@ class Hotspot_Field extends \acf_field {
 	}
 
 	/**
-	 * Returns the stored value as the canonical list of Hotspots.
+	 * Returns the stored value as the canonical list of Hotspots, with Links
+	 * resolved: a Linked Post has its current permalink, and is no Link when
+	 * visitors cannot see it.
 	 *
 	 * @param mixed      $value   Stored value.
 	 * @param int|string $post_id Post ID.
@@ -250,6 +293,20 @@ class Hotspot_Field extends \acf_field {
 	 * @return array The canonical list of Hotspots; empty when there are none.
 	 */
 	public function format_value( $value, $post_id, $field ): array {
-		return Hotspot_Value::normalize( $value );
+		return Hotspot_Value::resolve( $value );
+	}
+
+	/**
+	 * Returns the stored value for the REST API, which by default gives values
+	 * as stored: without the Links to posts the current user cannot see, as
+	 * their IDs would reach every visitor.
+	 *
+	 * @param mixed      $value   Stored value.
+	 * @param int|string $post_id Post ID.
+	 * @param array      $field   The field.
+	 * @return mixed The list of Hotspots; a value that is no list as it is.
+	 */
+	public function format_value_for_rest( $value, $post_id, array $field ) {
+		return is_array( $value ) ? Hotspot_Value::visible_to_user( $value ) : $value;
 	}
 }

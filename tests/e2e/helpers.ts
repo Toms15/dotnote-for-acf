@@ -129,7 +129,11 @@ export function resetMetaBoxesHeight(): void {
 	` );
 }
 
-export type Link = { type: 'url'; url: string; text: string };
+/**
+ * A Link, as stored or as get_field() gives it: only the latter has the `url`
+ * of a Linked Post.
+ */
+export type Link = { type: 'url'; url: string; text: string } | { type: 'post'; url?: string; text: string; post_id: number };
 
 export type Hotspot = { x: number; y: number; label: string; description: string; link: Link | null };
 

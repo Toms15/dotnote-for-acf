@@ -246,6 +246,27 @@ class HotspotFieldRenderTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * In WordPress 6.8, the oldest supported version, esc_attr() also turns an
+	 * encoded numeric reference, such as `&amp;#34;`, into the reference
+	 * itself. A filter imitates that here, as the tests run on a newer version.
+	 */
+	public function test_the_button_carries_encoded_numeric_references_on_wordpress_6_8(): void {
+		$text         = 'Write &amp;#34; or &amp;#x5c;';
+		$as_in_wp_6_8 = static fn ( string $safe_text ): string => preg_replace( '/&amp;(#0*[0-9]{1,7};|#[xX]0*[0-9A-Fa-f]{1,6};)/', '&$1', $safe_text );
+
+		add_filter( 'attribute_escape', $as_in_wp_6_8 );
+		try {
+			$html = $this->render_text( $text );
+		} finally {
+			remove_filter( 'attribute_escape', $as_in_wp_6_8 );
+		}
+
+		$hotspot = json_decode( $this->read_attribute( $html, '//button', 'data-hotspot' ), true );
+		$this->assertSame( $text, $hotspot['label'] ?? null );
+		$this->assertSame( $text, $hotspot['description'] ?? null );
+	}
+
+	/**
 	 * Renders one Hotspot with a text as its Label and Description.
 	 *
 	 * @param string $text Text.

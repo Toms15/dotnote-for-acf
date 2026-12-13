@@ -1,0 +1,122 @@
+<?php
+/**
+ * Linked Post: the post a Hotspot's Link points to.
+ *
+ * @package Dotnote
+ */
+
+namespace Dotnote;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Decides which posts a Hotspot can link to and who may learn about them:
+ * visitors reach a Linked Post only while it is publicly viewable, and the
+ * editor names one only to a user who can see it.
+ */
+final class Linked_Post {
+
+	/**
+	 * The post types a Hotspot can link to: the public ones the REST API's
+	 * post search finds, which leaves out attachments, as long as their posts
+	 * have a page to visit.
+	 *
+	 * @return array<string, string> Singular labels, by post type.
+	 */
+	public static function post_types(): array {
+		$types = get_post_types(
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			),
+			'objects'
+		);
+		unset( $types['attachment'] );
+
+		return array_map(
+			static fn ( \WP_Post_Type $type ): string => (string) $type->labels->singular_name,
+			array_filter( $types, 'is_post_type_viewable' )
+		);
+	}
+
+	/**
+	 * Loads posts, with the terms permalinks may need, in as many queries as
+	 * one takes. To call before looking at each of several posts.
+	 *
+	 * @param int[] $post_ids Post IDs.
+	 */
+	public static function prime( array $post_ids ): void {
+		_prime_post_caches( array_unique( $post_ids ), true, false );
+	}
+
+	/**
+	 * Whether a Link to a post may be stored: not when the post is of a type
+	 * that cannot be linked. A post that does not exist (an import may bring
+	 * it later), or whose type is not registered now, gets the benefit of the
+	 * doubt, as url() checks again.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function may_be_stored( int $post_id ): bool {
+		$type = get_post_type( $post_id );
+
+		return false === $type || ! post_type_exists( $type ) || isset( self::post_types()[ $type ] );
+	}
+
+	/**
+	 * The current permalink of a post, for visitors.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|null Permalink, or null when the post is gone, is not
+	 *                     publicly viewable or cannot be linked.
+	 */
+	public static function url( int $post_id ): ?string {
+		if ( ! isset( self::post_types()[ (string) get_post_type( $post_id ) ] ) || ! is_post_publicly_viewable( $post_id ) ) {
+			return null;
+		}
+
+		$url = get_permalink( $post_id );
+
+		return is_string( $url ) && '' !== $url ? $url : null;
+	}
+
+	/**
+	 * Whether the current user may learn about a post: anyone about a
+	 * publicly viewable one, otherwise who can read it.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function is_visible_to_user( int $post_id ): bool {
+		if ( is_post_publicly_viewable( $post_id ) ) {
+			return true;
+		}
+
+		// WordPress cannot tell who may read a post whose type or status is
+		// not registered.
+		return post_type_exists( (string) get_post_type( $post_id ) )
+			&& null !== get_post_status_object( (string) get_post_status( $post_id ) )
+			&& current_user_can( 'read_post', $post_id );
+	}
+
+	/**
+	 * What the editor shows of a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{title: string, type: string, linkable: bool}|null Title,
+	 *         as plain text, post type label, and whether posts of that type
+	 *         can be linked; null when the current user cannot see it.
+	 */
+	public static function describe( int $post_id ): ?array {
+		if ( ! self::is_visible_to_user( $post_id ) ) {
+			return null;
+		}
+
+		$type = get_post_type_object( (string) get_post_type( $post_id ) );
+
+		return array(
+			'title'    => trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
+			'type'     => null !== $type ? (string) $type->labels->singular_name : '',
+			'linkable' => self::may_be_stored( $post_id ),
+		);
+	}
+}

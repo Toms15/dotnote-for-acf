@@ -22,6 +22,7 @@ const VERSION             = '1.0.2';
 const MINIMUM_ACF_VERSION = '6.6';
 const PLUGIN_FILE         = __FILE__;
 
+require_once __DIR__ . '/includes/class-linked-post.php';
 require_once __DIR__ . '/includes/class-hotspot-value.php';
 require_once __DIR__ . '/includes/class-field-resolver.php';
 require_once __DIR__ . '/includes/class-renderer.php';

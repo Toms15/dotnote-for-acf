@@ -13,6 +13,13 @@ defined( 'ABSPATH' ) || exit;
  * Normalizes raw input into the canonical, ordered list of Hotspots. The only
  * place that decides what a valid Hotspot is; used when saving, loading and
  * rendering.
+ *
+ * A Link to a post has two shapes. Stored, it holds only what the editor
+ * chose: `{ type: 'post', post_id: int, text: string }`. Resolved, for
+ * visitors and theme developers, it also has the post's current permalink:
+ * `{ type: 'post', url: string, text: string, post_id: int }`; or there is no
+ * Link at all, when visitors cannot see the post. A Link to a URL is the same
+ * in both: `{ type: 'url', url: string, text: string }`.
  */
 final class Hotspot_Value {
 
@@ -37,11 +44,12 @@ final class Hotspot_Value {
 	 * are not Hotspots are dropped; order is kept.
 	 *
 	 * A Link is accepted both as stored and as get_field() returns it, as
-	 * dotnote_render_hotspots() receives the latter: normalizing a normalized
-	 * list changes nothing. A Link that is not valid becomes null.
+	 * dotnote_render_hotspots() receives the latter, and comes out as stored:
+	 * normalizing a normalized list changes nothing. A Link that is not valid
+	 * becomes null.
 	 *
 	 * @param mixed $raw Raw value.
-	 * @return list<array{x: float, y: float, label: string, description: string, link: array{type: string, url: string, text: string}|null}>
+	 * @return list<array{x: float, y: float, label: string, description: string, link: array<string, int|string>|null}>
 	 */
 	public static function normalize( $raw ): array {
 		if ( is_string( $raw ) ) {
@@ -63,6 +71,86 @@ final class Hotspot_Value {
 		}
 
 		return $hotspots;
+	}
+
+	/**
+	 * The list of Hotspots to store: without Links to posts that can never be
+	 * linked.
+	 *
+	 * @param mixed $raw Raw value, as normalize() takes it.
+	 * @return array Normalized list.
+	 */
+	public static function to_store( $raw ): array {
+		return self::map_post_links( $raw, static fn ( array $link ): ?array => Linked_Post::may_be_stored( $link['post_id'] ) ? $link : null );
+	}
+
+	/**
+	 * The list of Hotspots for visitors and theme developers, with Links
+	 * resolved. The permalink and whether visitors can see the post are always
+	 * looked up, also for Links that were resolved before: the post may have
+	 * changed since.
+	 *
+	 * @param mixed $raw Raw value, as normalize() takes it.
+	 * @return array Normalized list, with resolved Links.
+	 */
+	public static function resolve( $raw ): array {
+		return self::map_post_links(
+			$raw,
+			static function ( array $link ): ?array {
+				$url = Linked_Post::url( $link['post_id'] );
+
+				return null === $url ? null : array(
+					'type'    => 'post',
+					'url'     => $url,
+					'text'    => $link['text'],
+					'post_id' => $link['post_id'],
+				);
+			}
+		);
+	}
+
+	/**
+	 * The list of Hotspots as stored, without Links to posts the current user
+	 * cannot see.
+	 *
+	 * @param mixed $raw Raw value, as normalize() takes it.
+	 * @return array Normalized list.
+	 */
+	public static function visible_to_user( $raw ): array {
+		return self::map_post_links( $raw, static fn ( array $link ): ?array => Linked_Post::is_visible_to_user( $link['post_id'] ) ? $link : null );
+	}
+
+	/**
+	 * Normalizes a list and replaces its Links to posts.
+	 *
+	 * @param mixed    $raw     Raw value, as normalize() takes it.
+	 * @param callable $replace Receives a stored Link to a post; returns the
+	 *                          Link to use, or null for none.
+	 */
+	private static function map_post_links( $raw, callable $replace ): array {
+		$hotspots = self::normalize( $raw );
+		Linked_Post::prime( self::post_ids( $hotspots ) );
+
+		return array_map(
+			static function ( array $hotspot ) use ( $replace ): array {
+				if ( 'post' === ( $hotspot['link']['type'] ?? null ) ) {
+					$hotspot['link'] = $replace( $hotspot['link'] );
+				}
+
+				return $hotspot;
+			},
+			$hotspots
+		);
+	}
+
+	/**
+	 * The IDs of the posts Hotspots link to.
+	 *
+	 * @param array $hotspots Normalized list.
+	 * @return list<int>
+	 */
+	public static function post_ids( array $hotspots ): array {
+		return array_column( array_column( $hotspots, 'link' ), 'post_id' );
 	}
 
 	/**
@@ -98,7 +186,7 @@ final class Hotspot_Value {
 	 * Normalizes one entry, or returns null when it is not a Hotspot.
 	 *
 	 * @param mixed $entry Raw entry.
-	 * @return array{x: float, y: float, label: string, description: string, link: array{type: string, url: string, text: string}|null}|null
+	 * @return array{x: float, y: float, label: string, description: string, link: array<string, int|string>|null}|null
 	 */
 	private static function normalize_hotspot( $entry ): ?array {
 		if ( ! is_array( $entry ) || ! isset( $entry['x'], $entry['y'] ) ) {
@@ -126,26 +214,48 @@ final class Hotspot_Value {
 	 * null when it is missing, half-done or not allowed.
 	 *
 	 * @param mixed $raw Raw Link, as stored or as get_field() returns it.
-	 * @return array{type: string, url: string, text: string}|null
+	 * @return array{type: 'post', post_id: int, text: string}|array{type: 'url', url: string, text: string}|null
 	 */
 	private static function link( $raw ): ?array {
-		if ( ! is_array( $raw ) || 'url' !== ( $raw['type'] ?? null ) ) {
+		if ( ! is_array( $raw ) ) {
 			return null;
 		}
 
-		$url  = $raw['url'] ?? '';
-		$url  = is_string( $url ) ? self::url( $url ) : '';
 		$text = $raw['text'] ?? '';
+		$text = is_scalar( $text ) ? self::text( (string) $text, false ) : '';
 
-		if ( '' === $url ) {
-			return null;
+		switch ( $raw['type'] ?? null ) {
+			case 'post':
+				$post_id = self::post_id( $raw['post_id'] ?? null );
+
+				return 0 === $post_id ? null : array(
+					'type'    => 'post',
+					'post_id' => $post_id,
+					'text'    => $text,
+				);
+
+			case 'url':
+				$url = $raw['url'] ?? '';
+				$url = is_string( $url ) ? self::url( $url ) : '';
+
+				return '' === $url ? null : array(
+					'type' => 'url',
+					'url'  => $url,
+					'text' => $text,
+				);
 		}
 
-		return array(
-			'type' => 'url',
-			'url'  => $url,
-			'text' => is_scalar( $text ) ? self::text( (string) $text, false ) : '',
-		);
+		return null;
+	}
+
+	/**
+	 * A post ID, given as a number or as its digits.
+	 *
+	 * @param mixed $value Raw post ID.
+	 * @return int The ID, or 0 when it is none.
+	 */
+	private static function post_id( $value ): int {
+		return is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) ) ? max( 0, (int) $value ) : 0;
 	}
 
 	/**

@@ -58,7 +58,8 @@ final class Renderer {
 	/**
 	 * Renders the image with one button per Hotspot, in list order.
 	 *
-	 * @param array            $hotspots Hotspots; normalized before use.
+	 * @param array            $hotspots Hotspots; normalized, and their Links
+	 *                                   resolved, before use.
 	 * @param int|array|string $image    Attachment ID, ACF image array or image URL.
 	 * @param string           $size     Image size.
 	 * @return string Markup, or an empty string when there is no image.
@@ -76,7 +77,7 @@ final class Renderer {
 			return '';
 		}
 
-		$hotspots = Hotspot_Value::normalize( $hotspots );
+		$hotspots = Hotspot_Value::resolve( $hotspots );
 		$id_base  = wp_unique_id( self::id_prefix() );
 		$buttons  = '';
 
@@ -95,7 +96,7 @@ final class Renderer {
 	 * markup of a Hotspot without a Link never mentions Links: it stays the
 	 * same as before Links existed.
 	 *
-	 * @param array  $hotspot    Normalized Hotspot (see Hotspot_Value::normalize()).
+	 * @param array  $hotspot    Hotspot (see Hotspot_Value::resolve()).
 	 * @param int    $index      Position in the list, from 0.
 	 * @param string $popover_id ID of the Popover.
 	 */
@@ -138,7 +139,7 @@ final class Renderer {
 	/**
 	 * The link at the end of a Popover: the Link Text, or "Read more".
 	 *
-	 * @param array{type: string, url: string, text: string} $link            Link.
+	 * @param array{type: string, url: string, text: string} $link            Resolved Link.
 	 * @param string                                         $described_by_id ID of the element describing it; empty for none.
 	 */
 	private static function link( array $link, string $described_by_id ): string {

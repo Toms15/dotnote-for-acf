@@ -204,10 +204,58 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		return postId;
 	}
 
+	/**
+	 * Links a block's Hotspot to a post in the block settings sidebar, checks
+	 * the preview, saves, and checks what visitors and the editor then see.
+	 *
+	 * @param page Playwright page.
+	 * @param name Test block.
+	 * @return IDs of the post holding the block and of the Linked Post.
+	 */
+	async function linkPostInBlock( page: Page, name: Parameters< typeof createPostWithBlocks >[ 1 ][ number ][ 'name' ] ): Promise< { postId: number; targetId: number } > {
+		// Loads the block editor twice, which takes long on ACF 6.6.
+		test.slow();
+
+		const title = `Giraffe ${ suffix } ${ name.replace( /\W+/g, ' ' ) }`;
+		const targetId = Number( wp( 'post', 'create', '--post_type=page', '--post_status=publish', `--post_title=${ title }`, '--porcelain' ) );
+		posts.push( targetId );
+		const url = wpEval< string >( `$result = get_permalink( ${ targetId } );` );
+		const postId = createPost( [ { name, image: images.block, hotspots: [ { x: 30, y: 40, label: '' } ] } ] );
+		const row = async () => ( await selectBlock( page, 0 ) ).getByRole( 'listitem' );
+
+		await openBlockEditor( page, postId );
+		const edited = await row();
+		await edited.getByLabel( 'Link', { exact: true } ).selectOption( 'Post' );
+		await edited.getByRole( 'combobox', { name: 'Search posts' } ).fill( title );
+		await edited.locator( '[role="option"]' ).first().click();
+		await expect( edited.getByRole( 'group', { name: 'Post' } ) ).toContainText( `${ title } Page` );
+		await expect( edited.getByLabel( 'Label' ) ).toHaveValue( title );
+		await expect( blockPreview( page, 0 ).locator( '.dotnote__popover a' ) ).toHaveAttribute( 'href', url );
+
+		// The row still shows the post after the block was left and selected
+		// again, when ACF may show its fields anew.
+		await page.evaluate( () => ( window as any ).wp.data.dispatch( 'core/block-editor' ).clearSelectedBlock() );
+		await expect( ( await row() ).getByRole( 'group', { name: 'Post' } ) ).toContainText( title );
+
+		await saveBlocks( page );
+		await page.goto( `/?p=${ postId }` );
+		await page.locator( '.hotspot-test-block' ).getByRole( 'button', { name: title } ).click();
+		await expect( page.getByRole( 'link', { name: 'Read more' } ) ).toHaveAttribute( 'href', url );
+
+		await openBlockEditor( page, postId );
+		await expect( ( await row() ).getByRole( 'group', { name: 'Post' } ) ).toContainText( `${ title } Page` );
+
+		return { postId, targetId };
+	}
+
 	for ( const { version, name } of TEST_BLOCKS ) {
 		test.describe( `ACF block version ${ version }`, () => {
 			test( 'an editor links a Hotspot to a URL; the preview, the page and the reopened editor show it', async ( { page } ) => {
 				await linkInBlock( page, name );
+			} );
+
+			test( 'an editor links a Hotspot to a post; the preview, the page and the reopened editor show it', async ( { page } ) => {
+				await linkPostInBlock( page, name );
 			} );
 
 			test( 'the text an editor pastes or types last is in the preview and is saved', async ( { page } ) => {
@@ -351,6 +399,12 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 		const postId = await linkInBlock( page, META_BLOCK );
 
 		expect( wpEval( `$result = array_column( (array) get_field( 'hotspots', ${ postId } ), 'link' );` ) ).toEqual( [ { type: 'url', url: 'https://example.org/?a=1&b=2', text: 'See "it"' } ] );
+	} );
+
+	test( 'a block saving to post meta: an editor links a Hotspot to a post, stored on the post', async ( { page } ) => {
+		const { postId, targetId } = await linkPostInBlock( page, META_BLOCK );
+
+		expect( wpEval( `$result = get_post_meta( ${ postId }, 'hotspots', true )[0]['link'];` ) ).toEqual( { type: 'post', post_id: targetId, text: '' } );
 	} );
 
 	test( 'ACF block version 2 in Edit mode: an editor places, moves, reorders and removes Hotspots inside the block, which keeps the selection and the focus', async ( { page } ) => {
