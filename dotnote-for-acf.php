@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Dotnote for ACF
  * Description:       Add interactive hotspots to any image with ACF: editors place points on the image, visitors click each one to read its label and description.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.8
  * Requires PHP:      8.3
  * Author:            Tommaso Costantini
@@ -18,7 +18,7 @@ namespace Dotnote;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION             = '1.0.0';
+const VERSION             = '1.0.1';
 const MINIMUM_ACF_VERSION = '6.6';
 const PLUGIN_FILE         = __FILE__;
 

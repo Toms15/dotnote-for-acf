@@ -4,7 +4,7 @@ Tags: acf, hotspots, interactive image, points of interest, custom fields
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -205,10 +205,16 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 
 == Changelog ==
 
+= 1.0.1 =
+* Fixed: in ACF blocks of version 3 on ACF Pro earlier than 6.8.0, the last Label or Description text entered in a Hotspot could be missing from the preview and from the saved post.
+
 = 1.0.0 =
 * Initial release: the Hotspot Field type, the `[dotnote]` shortcode, `dotnote_render()`, `dotnote_render_hotspots()`, CSS custom properties and the `dotnote:open` event.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Update if you use Hotspots in ACF blocks of version 3 with ACF Pro earlier than 6.8.0: the last text entered in a Hotspot could be lost. Other sites are not affected.
 
 = 1.0.0 =
 Initial release.
