@@ -6,8 +6,8 @@ export { expect };
 /**
  * Playwright's `test`, checking every frontend page a test ends on, and the
  * content of the block editor (where ACF block previews show): no duplicate
- * `id`s, and every `popovertarget` / `aria-controls` names an element on the
- * page. Specs import `test` from here so the check runs after each of them.
+ * `id`s, and every `popovertarget` / `aria-controls` / `aria-describedby` names an
+ * element on the page. Specs import `test` from here so the check runs after each of them.
  */
 export const test = base.extend( {
 	page: async ( { page, baseURL }, use ) => {
@@ -42,8 +42,8 @@ function isFrontendPage( page: Page, baseURL: string | undefined ): boolean {
 
 /**
  * Asserts that a page (or the block editor's content frame) has no duplicate
- * `id`s and that every `popovertarget` and `aria-controls` points at an
- * element of the page.
+ * `id`s and that every `popovertarget`, `aria-controls` and
+ * `aria-describedby` points at an element of the page.
  *
  * @param page   Playwright page or frame.
  * @param within Only check ids and references inside elements matching
@@ -62,7 +62,7 @@ export async function expectUniqueIds( page: Page | Frame, within = ':root' ): P
 				found.push( `id "${ id }" is used ${ count } times` );
 			}
 		}
-		for ( const attribute of [ 'popovertarget', 'aria-controls' ] ) {
+		for ( const attribute of [ 'popovertarget', 'aria-controls', 'aria-describedby' ] ) {
 			for ( const element of inScope( `[${ attribute }]` ) ) {
 				for ( const id of ( element.getAttribute( attribute ) ?? '' ).split( /\s+/ ).filter( Boolean ) ) {
 					if ( ! document.getElementById( id ) ) {
@@ -129,7 +129,9 @@ export function resetMetaBoxesHeight(): void {
 	` );
 }
 
-export type Hotspot = { x: number; y: number; label: string; description: string };
+export type Link = { type: 'url'; url: string; text: string };
+
+export type Hotspot = { x: number; y: number; label: string; description: string; link: Link | null };
 
 /**
  * Opens a post in the block editor, without the welcome guide.
@@ -261,7 +263,13 @@ export const TEST_BLOCKS = [
 	{ version: 3, name: 'acf/hotspot-test-v3' },
 ] as const;
 
-export type TestBlock = ( typeof TEST_BLOCKS )[ number ][ 'name' ];
+/**
+ * The ACF test block that stores its values in the post's meta
+ * (`usePostMeta`); otherwise like those of TEST_BLOCKS.
+ */
+export const META_BLOCK = 'acf/hotspot-test-meta';
+
+export type TestBlock = ( typeof TEST_BLOCKS )[ number ][ 'name' ] | typeof META_BLOCK;
 
 /**
  * Creates a published post holding test blocks, saved as the block editor
