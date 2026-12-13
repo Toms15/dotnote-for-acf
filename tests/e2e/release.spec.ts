@@ -35,7 +35,7 @@ test.describe( 'readme.txt', () => {
 		expect( header( readme, 'Requires at least' ) ).toBe( '6.8' );
 		expect( header( readme, 'Tested up to' ) ).toBe( '7.2' );
 		expect( header( readme, 'Requires PHP' ) ).toBe( '8.3' );
-		expect( header( readme, 'Stable tag' ) ).toBe( '1.0.0' );
+		expect( header( readme, 'Stable tag' ) ).toBe( '1.0.1' );
 		expect( header( readme, 'License' ) ).toBe( 'GPLv2 or later' );
 	} );
 
@@ -68,7 +68,14 @@ test.describe( 'readme.txt', () => {
 
 	test( 'has every section the WordPress.org page needs', () => {
 		expect( sections() ).toEqual( [ 'Description', 'Installation', 'Usage', 'Frequently Asked Questions', 'Screenshots', 'Changelog', 'Upgrade Notice' ] );
-		expect( readme ).toMatch( /^= 1\.0\.0 =$/m );
+	} );
+
+	test( 'has a Changelog and an Upgrade Notice entry for the stable version', () => {
+		const version = header( readme, 'Stable tag' );
+		for ( const name of [ 'Changelog', 'Upgrade Notice' ] ) {
+			const section = readme.split( `\n== ${ name } ==\n` )[ 1 ].split( /^== /m )[ 0 ];
+			expect( section.trim().split( '\n' )[ 0 ], name ).toBe( `= ${ version } =` );
+		}
 	} );
 
 	test( 'shows the shortcode and both PHP functions, in a repeater and a block template', () => {
