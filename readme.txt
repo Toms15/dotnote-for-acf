@@ -206,9 +206,8 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 == Changelog ==
 
 = 1.0.2 =
-* Fixed: when a Label or Description contained the literal text `&quot;` (the HTML code for a quotation mark), the editor showed an empty list on reopening, and the next save deleted every Hotspot of that field.
-* Fixed: for such a Hotspot, `event.detail.hotspot` of the `dotnote:open` event was `null`.
-* Fixed: other HTML codes typed in a Label or Description, such as `&lt;`, could be changed or removed by the next save.
+* Fixed: when a Label or Description contained the literal text `&quot;` (the HTML code for a quotation mark), or the numeric code of a quotation mark, backslash, tab or line break (such as `&#34;`), the editor could show an empty list on reopening, and the next save then deleted every Hotspot of that field.
+* Fixed: for such a Hotspot, `event.detail.hotspot` of the `dotnote:open` event was `null` or wrong.
 
 = 1.0.1 =
 * Fixed: in ACF blocks of version 3 on ACF Pro earlier than 6.8.0, the last Label or Description text entered in a Hotspot could be missing from the preview and from the saved post.
@@ -219,7 +218,7 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 == Upgrade Notice ==
 
 = 1.0.2 =
-Update if a Label or Description may contain HTML codes typed as text, such as the code for a quotation mark: the editor could show an empty list, and saving again then deleted every Hotspot of that field. Other sites are not affected.
+Update if a Label or Description may contain the HTML code for a quotation mark, backslash, tab or line break, typed as text: the editor could show an empty list, and saving again then deleted every Hotspot of that field. Other sites are not affected.
 
 = 1.0.1 =
 Update if you use Hotspots in ACF blocks of version 3 with ACF Pro earlier than 6.8.0: the last text entered in a Hotspot could be lost. Other sites are not affected.

@@ -86,6 +86,65 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Texts holding character references that would end a string in the JSON
+	 * of an HTML attribute, or make it invalid, if a browser decoded them;
+	 * with the text as the browser must read it. Such a reference is read as
+	 * written. Any other, such as the `&amp;` WordPress stores for a user
+	 * without `unfiltered_html`, is read as the character it stands for.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function provide_json_breaking_texts(): array {
+		$texts = array(
+			'one &quot;'              => 'Write &quot; for "',
+			'several, as a new field' => 'A&quot;,&quot;x&quot;:&quot;99',
+			'several, as a Hotspot'   => 'A&quot;},{&quot;x&quot;:1,&quot;y&quot;:2,&quot;label&quot;:&quot;B',
+			'decimal quotes'          => '&#34; &#034; &#0000034;',
+			'hexadecimal quotes'      => '&#x22; &#X22; &#x0022;',
+			'backslashes'             => '&#92; &#x5c; &#X5C;n &#0092;',
+			'control characters'      => '&#9; &#10; &#13; &#x9; &#xA; &#x0d;',
+			'after a real backslash'  => '\\&quot; \\&#92;',
+		);
+
+		return array_map( static fn ( $text ) => array( $text, $text ), $texts ) + array(
+			'next to ordinary ones' => array( 'Tom &amp; Jerry 1 &lt; 2 &quot;cheese&quot; &', 'Tom & Jerry 1 < 2 &quot;cheese&quot; &' ),
+		);
+	}
+
+	/**
+	 * Texts with character references that never broke the JSON, so their
+	 * markup stays as it was in 1.0.1.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_harmless_texts(): array {
+		return array(
+			'stored for an author' => array( 'Tom &amp; Jerry, 1 &lt; 2 &gt; 0' ),
+			'plain characters'     => array( 'Tom & "Jerry" \\ it\'s é' ),
+			'other references'     => array( '&#39; &apos; &#38; &#x26; &nbsp; &eacute; &#340; &#x220; &#100;' ),
+			'a reference to &'     => array( 'Write &amp;quot;' ),
+			'not for esc_attr()'   => array( '&quot &QUOT; &#34 &bsol; &Tab; &NewLine; &#0;' ),
+		);
+	}
+
+	/**
+	 * An attribute of the first element found in some markup, as a browser
+	 * reads it.
+	 *
+	 * @param string $html  Markup.
+	 * @param string $query XPath of the element.
+	 * @param string $name  Attribute.
+	 */
+	protected function read_attribute( string $html, string $query, string $name ): string {
+		$document = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$document->loadHTML( '<?xml encoding="utf-8"?><body>' . $html . '</body>' );
+		libxml_clear_errors();
+
+		return ( new DOMXPath( $document ) )->query( $query )->item( 0 )->getAttribute( $name );
+	}
+
+	/**
 	 * Uploads the test image into the media library.
 	 *
 	 * @param string $alt Alternative text stored in the media library.
