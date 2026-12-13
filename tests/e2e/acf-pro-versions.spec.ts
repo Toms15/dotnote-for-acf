@@ -113,7 +113,7 @@ test.describe( 'CI on ACF Pro versions', () => {
 		expect( runs.some( ( script ) => script.includes( 'npm run env:start' ) ) ).toBe( true );
 		expect( runs.some( ( script ) => script.includes( 'node scripts/acf-pro-version.mjs installed' ) && script.includes( '[ "$installed" = "$minimum" ]' ) ) ).toBe( true );
 		expect( runs ).toContain( 'npm run test:php:default' );
-		expect( runs ).toContain( 'npx playwright test tests/e2e/acf-block.spec.ts --grep "ACF block version 2"' );
+		expect( runs ).toContain( 'npx playwright test tests/e2e/acf-block.spec.ts' );
 	} );
 
 	test( 'a daily workflow on main runs CI on the latest ACF Pro', () => {

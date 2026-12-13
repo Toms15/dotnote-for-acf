@@ -420,3 +420,39 @@ export async function selectBlock( page: Page, index: number ): Promise< Locator
 	await expect( field ).toHaveCount( 1 );
 	return field;
 }
+
+/**
+ * Whether the installed ACF Pro is at least a version.
+ *
+ * @param version Version, such as 6.7.0.
+ */
+function isAcfAtLeast( version: string ): boolean {
+	return wpEval< boolean >( `$result = version_compare( acf_get_setting( 'version' ), '${ version }', '>=' );` );
+}
+
+/**
+ * Opens the expanded editor (a dialog with the block's fields) of the selected
+ * block of ACF block version 3: with the button in the block settings sidebar,
+ * or the block toolbar's Edit Block on ACF before 6.6.2, which has no such
+ * button.
+ *
+ * @param page Playwright page.
+ * @return The dialog.
+ */
+export async function openExpandedEditor( page: Page ): Promise< Locator > {
+	await page.getByRole( 'button', { name: isAcfAtLeast( '6.6.2' ) ? 'Open Expanded Editor' : 'Edit Block' } ).click();
+	const dialog = page.getByRole( 'dialog' );
+	await expect( dialog ).toBeVisible();
+	return dialog;
+}
+
+/**
+ * Closes the expanded editor: with Done, or with the dialog's Close button on
+ * ACF before 6.7.0, which has no Done.
+ *
+ * @param dialog The dialog openExpandedEditor() returned.
+ */
+export async function closeExpandedEditor( dialog: Locator ): Promise< void > {
+	await dialog.getByRole( 'button', { name: isAcfAtLeast( '6.7.0' ) ? 'Done' : 'Close' } ).click();
+	await expect( dialog ).toBeHidden();
+}
