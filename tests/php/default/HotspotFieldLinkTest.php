@@ -7,9 +7,10 @@
  */
 
 /**
- * A Hotspot can link to a URL. The Link is saved with the Hotspot, read with
- * get_field() and rendered at the end of the Popover, wherever the Hotspot
- * Field is used.
+ * A Hotspot can link to a post or to a URL. The Link is saved with the
+ * Hotspot, read with get_field() and rendered at the end of the Popover,
+ * wherever the Hotspot Field is used. A Linked Post visitors cannot see
+ * leaves no trace there.
  */
 class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 
@@ -475,19 +476,379 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	/**
 	 * The button of a Hotspot with a Link carries the Link get_field() gives,
 	 * for the `dotnote:open` event.
+	 *
+	 * @dataProvider provide_link_types
+	 *
+	 * @param string $type Type of the Link.
 	 */
-	public function test_the_button_carries_the_link(): void {
-		$post_id = $this->create_post( $this->linked_hotspots() );
+	public function test_the_button_carries_the_link( string $type ): void {
+		$post_id = $this->create_post( $this->linked_hotspots( $this->link_of_type( $type ) ) );
 		$button  = $this->parse( dotnote_render( 'hotspots', $post_id ) )->query( '//button' )->item( 0 );
 
 		$this->assertSame( get_field( 'hotspots', $post_id )[0]['link'], json_decode( $button->getAttribute( 'data-hotspot' ), true )['link'] );
 	}
 
 	/**
-	 * Every way of rendering a field gives the same links.
+	 * A Link to a post comes back with the post's ID and current permalink;
+	 * only what the editor chose is stored.
 	 */
-	public function test_every_entry_point_renders_the_same(): void {
-		$post_id  = $this->create_post( $this->linked_hotspots() );
+	public function test_a_post_link_has_the_posts_current_permalink(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		$target_id = self::factory()->post->create(
+			array(
+				'post_type' => 'page',
+				'post_name' => 'oak-armchair',
+			)
+		);
+		$post_id   = $this->create_post( wp_slash( wp_json_encode( array( self::UNLINKED + array( 'link' => self::post_link( $target_id ) ) ) ) ) );
+		$expected  = array(
+			'type'    => 'post',
+			'url'     => home_url( '/oak-armchair/' ),
+			'text'    => 'Go there',
+			'post_id' => $target_id,
+		);
+
+		$this->assertEquals( self::post_link( $target_id ), get_post_meta( $post_id, 'hotspots', true )[0]['link'], 'Stored.' );
+		$this->assertSame( $expected, $this->next_request_link( $post_id ) );
+
+		wp_update_post(
+			array(
+				'ID'        => $target_id,
+				'post_name' => 'walnut-armchair',
+			)
+		);
+		$expected['url'] = home_url( '/walnut-armchair/' );
+		$this->assertSame( $expected, $this->next_request_link( $post_id ) );
+		$this->assertRendersLink( $expected, dotnote_render( 'hotspots', $post_id ), 'New slug.' );
+	}
+
+	/**
+	 * A Linked Post visitors cannot see leaves the Hotspot without a Link, and
+	 * no trace of the post in the markup; once published, the Link is there
+	 * without saving the Hotspot again.
+	 *
+	 * @dataProvider provide_hidden_statuses
+	 *
+	 * @param array<string, string> $hidden Post fields that hide the Linked Post.
+	 */
+	public function test_a_linked_post_visitors_cannot_see_is_no_link_until_published( array $hidden ): void {
+		$target_id = self::factory()->post->create( array( 'post_title' => 'Secret armchair' ) );
+		$link      = self::post_link( $target_id );
+		$post_id   = $this->create_post( $this->linked_hotspots( $link ) );
+		$resolved  = $this->next_request_link( $post_id );
+		$this->assertSame( $target_id, $resolved['post_id'] );
+
+		wp_update_post( array( 'ID' => $target_id ) + $hidden );
+		// Even for someone who can see the post: the page may be cached.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertNull( $this->next_request_link( $post_id ) );
+		$this->assertEquals( $link, get_post_meta( $post_id, 'hotspots', true )[0]['link'], 'Still stored.' );
+
+		$unlinked = $this->comparable( dotnote_render_hotspots( array( self::UNLINKED ), $this->image_id ) );
+		$markup   = array(
+			'dotnote_render()'          => dotnote_render( 'hotspots', $post_id ),
+			'shortcode'                 => do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ),
+			'dotnote_render_hotspots()' => dotnote_render_hotspots( get_field( 'hotspots', $post_id ), $this->image_id ),
+			'stored value'              => dotnote_render_hotspots( get_field( 'hotspots', $post_id, false ), $this->image_id ),
+			'value from before'         => dotnote_render_hotspots( array( self::UNLINKED + array( 'link' => $resolved ) ), $this->image_id ),
+		);
+		foreach ( $markup as $entry_point => $html ) {
+			$this->assertSame( $unlinked, $this->comparable( $html ), "{$entry_point}: as without a Link, data for the event included." );
+		}
+
+		wp_update_post(
+			array(
+				'ID'            => $target_id,
+				'post_status'   => 'publish',
+				'post_date'     => '2020-01-01 00:00:00',
+				'post_date_gmt' => '2020-01-01 00:00:00',
+				'edit_date'     => true,
+			)
+		);
+		$this->assertSame( $target_id, $this->next_request_link( $post_id )['post_id'] );
+		$this->assertRendersLink( array( 'url' => get_permalink( $target_id ) ) + $link, dotnote_render( 'hotspots', $post_id ), 'Published.' );
+	}
+
+	/**
+	 * Statuses that hide a post from visitors.
+	 *
+	 * @return array<string, array{array<string, string>}>
+	 */
+	public static function provide_hidden_statuses(): array {
+		return array(
+			'draft'     => array( array( 'post_status' => 'draft' ) ),
+			'pending'   => array( array( 'post_status' => 'pending' ) ),
+			'private'   => array( array( 'post_status' => 'private' ) ),
+			'trashed'   => array( array( 'post_status' => 'trash' ) ),
+			'scheduled' => array(
+				array(
+					'post_status'   => 'future',
+					'post_date'     => '2099-01-01 00:00:00',
+					'post_date_gmt' => '2099-01-01 00:00:00',
+				),
+			),
+		);
+	}
+
+	/**
+	 * A deleted Linked Post leaves the Hotspot without a Link.
+	 */
+	public function test_a_deleted_linked_post_is_no_link(): void {
+		$target_id = self::factory()->post->create();
+		$post_id   = $this->create_post( $this->linked_hotspots( self::post_link( $target_id ) ) );
+		$this->assertNotNull( $this->next_request_link( $post_id ) );
+
+		wp_delete_post( $target_id, true );
+
+		$this->assertNull( $this->next_request_link( $post_id ) );
+		$this->assertStringNotContainsString( '<a ', dotnote_render( 'hotspots', $post_id ) );
+	}
+
+	/**
+	 * Only posts of public types in the REST API can be linked, attachments
+	 * excluded, whatever a request submits; one already stored is no Link.
+	 *
+	 * @dataProvider provide_unlinkable_types
+	 *
+	 * @param string              $post_type Post type.
+	 * @param array<string, bool> $args      Arguments to register it with; none when it exists.
+	 */
+	public function test_posts_of_other_types_cannot_be_linked( string $post_type, array $args ): void {
+		if ( $args ) {
+			register_post_type( $post_type, $args );
+		}
+		$target_id = 'attachment' === $post_type ? $this->image_id : self::factory()->post->create( array( 'post_type' => $post_type ) );
+		$post_id   = $this->create_post( $this->linked_hotspots( self::post_link( $target_id ) ) );
+
+		$this->assertNull( get_post_meta( $post_id, 'hotspots', true )[0]['link'], 'Not stored.' );
+
+		update_post_meta( $post_id, 'hotspots', $this->linked_hotspots( self::post_link( $target_id ) ) );
+		$this->assertNull( $this->next_request_link( $post_id ) );
+		$this->assertStringNotContainsString( '<a ', dotnote_render( 'hotspots', $post_id ) );
+	}
+
+	/**
+	 * Post types that cannot be linked.
+	 *
+	 * @return array<string, array{string, array<string, bool>}>
+	 */
+	public static function provide_unlinkable_types(): array {
+		return array(
+			'attachment'           => array( 'attachment', array() ),
+			'not public'           => array( 'wp_block', array() ),
+			'not in the REST API'  => array(
+				'link_test_no_rest',
+				array(
+					'public'       => true,
+					'show_in_rest' => false,
+				),
+			),
+			'without public pages' => array(
+				'link_test_no_page',
+				array(
+					'public'             => true,
+					'publicly_queryable' => false,
+					'show_in_rest'       => true,
+				),
+			),
+		);
+	}
+
+	/**
+	 * A custom post type that is public and in the REST API can be linked.
+	 */
+	public function test_posts_of_a_custom_type_can_be_linked(): void {
+		register_post_type(
+			'link_test_product',
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			)
+		);
+		$target_id = self::factory()->post->create( array( 'post_type' => 'link_test_product' ) );
+
+		$this->assertSame( get_permalink( $target_id ), $this->saved_link( self::post_link( $target_id ) )['url'] );
+	}
+
+	/**
+	 * A Link of type Post without a post is no Link, and raises no validation
+	 * error.
+	 *
+	 * @dataProvider provide_no_posts
+	 *
+	 * @param array<string, mixed> $post What the Link says about its post.
+	 */
+	public function test_a_post_link_without_a_post_is_dropped( array $post ): void {
+		// The global post must not take the place of a missing one.
+		$this->go_to( get_permalink( $this->create_post( array() ) ) );
+		the_post();
+
+		$link  = $post + array(
+			'type' => 'post',
+			'url'  => 'https://example.org/',
+			'text' => 'Go there',
+		);
+		$value = wp_slash( wp_json_encode( array( self::UNLINKED + array( 'link' => $link ) ) ) );
+
+		acf_reset_validation_errors();
+		$this->assertTrue( (bool) acf_validate_value( $value, get_field_object( 'field_hotspot_tests_hotspots' ), 'acf[field_hotspot_tests_hotspots]' ) );
+		$this->assertFalse( acf_get_validation_errors() );
+
+		$post_id = $this->create_post( $value );
+		$this->assertNull( get_post_meta( $post_id, 'hotspots', true )[0]['link'] );
+		$this->assertSame( array( self::UNLINKED + array( 'link' => null ) ), get_field( 'hotspots', $post_id ) );
+	}
+
+	/**
+	 * Post IDs that are none.
+	 *
+	 * @return array<string, array{array<string, mixed>}>
+	 */
+	public static function provide_no_posts(): array {
+		$ids   = array(
+			'null'         => null,
+			'zero'         => 0,
+			'negative'     => -1,
+			'empty'        => '',
+			'text'         => 'abc',
+			'number first' => '1 OR 1',
+			'fraction'     => 1.5,
+			'boolean'      => true,
+			'list'         => array( 1 ),
+		);
+		$cases = array( 'missing' => array( array() ) );
+
+		foreach ( $ids as $name => $id ) {
+			$cases[ $name ] = array( array( 'post_id' => $id ) );
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * A post ID in a string, as other code may save it, is accepted.
+	 */
+	public function test_a_post_id_may_be_a_numeric_string(): void {
+		$target_id = self::factory()->post->create();
+
+		$this->assertSame( $target_id, $this->saved_link( self::post_link( (string) $target_id ) )['post_id'] );
+	}
+
+	/**
+	 * A Link with two destinations keeps the one its type names: the URL next
+	 * to a post ID is never used, not even when rendering.
+	 */
+	public function test_a_post_link_ignores_any_other_url(): void {
+		$target_id = self::factory()->post->create();
+		$link      = array( 'url' => 'https://evil.example/' ) + self::post_link( $target_id );
+		$expected  = array( 'url' => get_permalink( $target_id ) ) + $link;
+
+		$this->assertEquals( $expected, $this->saved_link( $link ) );
+		$this->assertRendersLink( $expected, dotnote_render_hotspots( array( self::UNLINKED + array( 'link' => $link ) ), $this->image_id ), 'dotnote_render_hotspots()' );
+	}
+
+	/**
+	 * What get_field() returns for a Link to a post can be saved again.
+	 */
+	public function test_a_post_link_from_get_field_can_be_saved_again(): void {
+		$link    = $this->link_of_type( 'post' );
+		$post_id = $this->create_post( wp_slash( get_field( 'hotspots', $this->create_post( $this->linked_hotspots( $link ) ) ) ) );
+
+		$this->assertEquals( self::stored( $link ), get_post_meta( $post_id, 'hotspots', true )[0]['link'] );
+		$this->assertSame( $link, get_field( 'hotspots', $post_id )[0]['link'] );
+	}
+
+	/**
+	 * The editor gets the title and type of the Linked Posts its user can see,
+	 * public or not, and nothing but the ID of the others, whose Links stay.
+	 */
+	public function test_the_editor_shows_a_hidden_linked_post_only_to_who_can_see_it(): void {
+		$owner_id = self::factory()->user->create( array( 'role' => 'author' ) );
+		$other_id = self::factory()->user->create( array( 'role' => 'author' ) );
+		$titles   = array(
+			'publish' => 'Public &amp; "open" <em>chair</em>',
+			'draft'   => 'Drafted chair',
+			'private' => 'Private chair',
+			'trash'   => 'Trashed chair',
+		);
+		$hotspots = array();
+		foreach ( $titles as $status => $title ) {
+			$target_id  = self::factory()->post->create(
+				array(
+					'post_type'   => 'post',
+					'post_title'  => $title,
+					'post_author' => $owner_id,
+				)
+			);
+			$hotspots[] = self::UNLINKED + array( 'link' => self::post_link( $target_id ) );
+			wp_update_post(
+				array(
+					'ID'          => $target_id,
+					'post_status' => $status,
+				)
+			);
+		}
+		$deleted_id = self::factory()->post->create();
+		wp_delete_post( $deleted_id, true );
+		$hotspots[] = self::UNLINKED + array( 'link' => self::post_link( $deleted_id ) );
+		$post_id    = $this->create_post( $hotspots );
+
+		$public = 'Public & “open” chair';
+		foreach ( array(
+			array( $owner_id, array( $public, 'Drafted chair', 'Private chair', 'Trashed chair' ) ),
+			array( $other_id, array( $public ) ),
+			array( 0, array( $public ) ),
+		) as list( $user_id, $expected ) ) {
+			wp_set_current_user( $user_id );
+			$html    = $this->in_block_editor( fn () => $this->field_html( $post_id ) );
+			$control = $this->parse( $html )->query( '//*[@data-linked-posts]' )->item( 0 );
+			$posts   = json_decode( $control->getAttribute( 'data-linked-posts' ), true );
+
+			$this->assertSame( $expected, array_column( $posts, 'title' ) );
+			$this->assertSame( array( 'Post' ), array_unique( array_column( $posts, 'type' ) ) );
+			$this->assertSame( count( $expected ) > 1, str_contains( $html, 'Drafted chair' ) );
+
+			$value = $this->parse( $html )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
+			$this->save_hotspots( $post_id, wp_slash( $value ) );
+			$this->assertEquals( array_column( $hotspots, 'link' ), array_column( get_post_meta( $post_id, 'hotspots', true ), 'link' ), 'Saving keeps every Link.' );
+		}
+	}
+
+	/**
+	 * The REST API, which gives stored values, does not name a Linked Post to
+	 * who cannot see it.
+	 */
+	public function test_the_rest_api_does_not_expose_a_hidden_linked_post(): void {
+		$public_id = self::factory()->post->create();
+		$draft_id  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$hotspots  = array( self::UNLINKED + array( 'link' => self::post_link( $public_id ) ), self::UNLINKED + array( 'link' => self::post_link( $draft_id ) ), self::UNLINKED );
+		$post_id   = $this->create_post( $hotspots );
+		$editor_id = self::factory()->user->create( array( 'role' => 'editor' ) );
+
+		foreach ( array(
+			'light'    => array( 0, array( $public_id, null, null ) ),
+			'standard' => array( 0, array( $public_id, null, null ) ),
+			''         => array( $editor_id, array( $public_id, $draft_id, null ) ),
+		) as $format => list( $user_id, $expected ) ) {
+			wp_set_current_user( $user_id );
+			$field  = acf_get_field( 'field_hotspot_tests_hotspots' );
+			$value  = acf_get_value( $post_id, $field );
+			$output = acf_format_value_for_rest( $value, $post_id, $field, '' === $format ? 'light' : $format );
+
+			$this->assertSame( $expected, array_map( static fn ( $hotspot ) => $hotspot['link']['post_id'] ?? null, $output ), "Format: {$format}" );
+		}
+	}
+
+	/**
+	 * Every way of rendering a field gives the same links.
+	 *
+	 * @dataProvider provide_link_types
+	 *
+	 * @param string $type Type of the Link.
+	 */
+	public function test_every_entry_point_renders_the_same( string $type ): void {
+		$post_id  = $this->create_post( $this->linked_hotspots( $this->link_of_type( $type ) ) );
 		$expected = $this->comparable( dotnote_render( 'hotspots', $post_id ) );
 
 		$this->assertStringContainsString( '</a>', $expected );
@@ -498,8 +859,13 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	/**
 	 * Hotspots in repeater rows and flexible content layouts of another post
 	 * than the current one keep their Links.
+	 *
+	 * @dataProvider provide_link_types
+	 *
+	 * @param string $type Type of the Link.
 	 */
-	public function test_links_work_in_rows_and_layouts(): void {
+	public function test_links_work_in_rows_and_layouts( string $type ): void {
+		$link       = $this->link_of_type( $type );
 		$current_id = $this->create_post( array( self::UNLINKED ) );
 		$post_id    = $this->create_post( array( self::UNLINKED ) );
 		$this->go_to( get_permalink( $current_id ) );
@@ -510,7 +876,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 			array(
 				array(
 					'field_link_tests_room_photo'    => $this->image_id,
-					'field_link_tests_room_hotspots' => $this->linked_hotspots(),
+					'field_link_tests_room_hotspots' => $this->linked_hotspots( $link ),
 				),
 			),
 			$post_id
@@ -521,14 +887,14 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 				array(
 					'acf_fc_layout'                 => 'map',
 					'field_link_tests_map_photo'    => $this->image_id,
-					'field_link_tests_map_hotspots' => $this->linked_hotspots(),
+					'field_link_tests_map_hotspots' => $this->linked_hotspots( $link ),
 				),
 			),
 			$post_id
 		);
 
 		foreach ( array( 'rooms', 'sections' ) as $name ) {
-			$this->assertSame( self::LINK, get_field( $name, $post_id )[0]['hotspots'][0]['link'], $name );
+			$this->assertSame( $link, get_field( $name, $post_id )[0]['hotspots'][0]['link'], $name );
 
 			$entry_points = array(
 				'dotnote_render'          => static fn (): string => dotnote_render( 'hotspots' ),
@@ -537,7 +903,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 			);
 			foreach ( $entry_points as $entry_point => $render ) {
 				foreach ( $this->render_foreign_rows( $name, $post_id, $render ) as $html ) {
-					$this->assertRendersLink( self::LINK, $html, "{$entry_point} in {$name}" );
+					$this->assertRendersLink( $link, $html, "{$entry_point} in {$name}" );
 				}
 			}
 		}
@@ -550,30 +916,53 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	 * @dataProvider provide_every_block
 	 *
 	 * @param string $block_name Test block.
+	 * @param string $type       Type of the Link.
 	 */
-	public function test_links_work_in_acf_blocks( string $block_name ): void {
+	public function test_links_work_in_acf_blocks( string $block_name, string $type ): void {
+		$link = $this->link_of_type( $type );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$block   = $this->block_markup( $block_name, $this->image_id, array( self::UNLINKED + array( 'link' => self::LINK ) ) );
+		$block   = $this->block_markup( $block_name, $this->image_id, array( self::UNLINKED + array( 'link' => $link ) ) );
 		$post_id = $this->create_post_with_blocks( $block );
 
-		$this->assertRendersLink( self::LINK, $this->render_block_preview( $block, $post_id ), 'editor preview' );
+		$this->assertRendersLink( $link, $this->render_block_preview( $block, $post_id ), 'editor preview' );
 
 		$this->go_to( get_permalink( $post_id ) );
 		the_post();
 		$content = get_the_content();
 
-		$this->assertRendersLink( self::LINK, $this->render_blocks( $content ), 'dotnote_render()' );
-		$this->assertRendersLink( self::LINK, $this->render_blocks( $content, static fn () => do_shortcode( '[dotnote name="hotspots"]' ) ), 'shortcode' );
-		$this->assertRendersLink( self::LINK, $this->render_blocks( $content, fn () => dotnote_render_hotspots( get_field( 'hotspots' ), $this->image_id ) ), 'dotnote_render_hotspots()' );
+		$this->assertRendersLink( $link, $this->render_blocks( $content ), 'dotnote_render()' );
+		$this->assertRendersLink( $link, $this->render_blocks( $content, static fn () => do_shortcode( '[dotnote name="hotspots"]' ) ), 'shortcode' );
+		$this->assertRendersLink( $link, $this->render_blocks( $content, fn () => dotnote_render_hotspots( get_field( 'hotspots' ), $this->image_id ) ), 'dotnote_render_hotspots()' );
 	}
 
 	/**
-	 * Every test block, storing its values in the block or in post meta.
+	 * Every test block, storing its values in the block or in post meta, with
+	 * each type of Link.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function provide_every_block(): array {
+		$cases = array();
+
+		foreach ( self::block_names() + array( 'ACF block saving to post meta' => array( self::META_BLOCK ) ) as $name => list( $block_name ) ) {
+			foreach ( self::provide_link_types() as $link => list( $type ) ) {
+				$cases[ "{$name}, {$link}" ] = array( $block_name, $type );
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * The types a Link can have.
 	 *
 	 * @return array<string, array{string}>
 	 */
-	public static function provide_every_block(): array {
-		return self::block_names() + array( 'ACF block saving to post meta' => array( self::META_BLOCK ) );
+	public static function provide_link_types(): array {
+		return array(
+			'linking to a URL'  => array( 'url' ),
+			'linking to a post' => array( 'post' ),
+		);
 	}
 
 	/**
@@ -586,43 +975,71 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
 		$link    = array( 'text' => 'Chairs' ) + self::LINK;
 		$dropped = array( 'url' => 'javascript:alert("Go there")' ) + self::LINK;
+		$post    = array( 'text' => 'Chairs' ) + $this->link_of_type( 'post' );
 		$post_id = $this->create_post_with_blocks(
-			$this->block_markup( self::META_BLOCK, $this->image_id, array( self::UNLINKED + array( 'link' => $link ), self::UNLINKED + array( 'link' => $dropped ) ) )
+			$this->block_markup( self::META_BLOCK, $this->image_id, array( self::UNLINKED + array( 'link' => $link ), self::UNLINKED + array( 'link' => $dropped ), self::UNLINKED + array( 'link' => $post ) ) )
 		);
 
-		$this->assertEquals( array( $link, null ), array_column( (array) get_field( 'hotspots', $post_id ), 'link' ) );
+		$this->assertEquals( array( $link, null, $post ), array_column( (array) get_field( 'hotspots', $post_id ), 'link' ) );
+		$this->assertEquals( self::stored( $post ), get_post_meta( $post_id, 'hotspots', true )[2]['link'] );
 		$this->assertStringNotContainsString( 'javascript', (string) wp_json_encode( get_post_meta( $post_id, 'hotspots', true ) ) );
 	}
 
 	/**
 	 * A preview shows the Link being previewed, not the one of the published
 	 * post.
+	 *
+	 * @dataProvider provide_link_types
+	 *
+	 * @param string $type Type of the previewed Link.
 	 */
-	public function test_a_preview_shows_the_previewed_link(): void {
-		$previewed = array(
-			'type' => 'url',
-			'url'  => '/previewed',
-			'text' => 'Previewed',
-		);
-		$post_id   = $this->create_post( $this->linked_hotspots() );
+	public function test_a_preview_shows_the_previewed_link( string $type ): void {
+		$previewed = array( 'text' => 'Previewed' ) + $this->link_of_type( $type );
+		$published = array( 'url' => '/published' ) + self::LINK;
+		$post_id   = $this->create_post( $this->linked_hotspots( $published ) );
 
 		$this->go_to_preview(
 			$post_id,
 			static function ( int $revision_id ) use ( $previewed ): void {
-				update_metadata( 'post', $revision_id, 'hotspots', wp_slash( array( self::UNLINKED + array( 'link' => $previewed ) ) ) );
+				update_metadata( 'post', $revision_id, 'hotspots', wp_slash( array( self::UNLINKED + array( 'link' => self::stored( $previewed ) ) ) ) );
 			}
 		);
 
-		$this->assertSame( $previewed, get_field( 'hotspots', $post_id )[0]['link'] );
+		$this->assertEquals( $previewed, get_field( 'hotspots', $post_id )[0]['link'] );
 		$this->assertRendersLink( $previewed, dotnote_render( 'hotspots' ), 'dotnote_render()' );
 		$this->assertRendersLink( $previewed, do_shortcode( '[dotnote name="hotspots"]' ), 'shortcode' );
 	}
 
 	/**
-	 * Restoring a revision brings back the Link it had.
+	 * A preview shows no link to a Linked Post visitors cannot see, though
+	 * the editor previewing can.
 	 */
-	public function test_restoring_a_revision_restores_the_link(): void {
-		$post_id     = $this->create_post( $this->linked_hotspots() );
+	public function test_a_preview_shows_no_link_to_a_draft(): void {
+		$draft_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$post_id  = $this->create_post( $this->linked_hotspots() );
+
+		$this->go_to_preview(
+			$post_id,
+			static function ( int $revision_id ) use ( $draft_id ): void {
+				update_metadata( 'post', $revision_id, 'hotspots', wp_slash( array( self::UNLINKED + array( 'link' => self::post_link( $draft_id ) ) ) ) );
+			}
+		);
+
+		$this->assertTrue( current_user_can( 'read_post', $draft_id ) );
+		$this->assertNull( get_field( 'hotspots', $post_id )[0]['link'] );
+		$this->assertStringNotContainsString( '<a ', dotnote_render( 'hotspots' ) );
+	}
+
+	/**
+	 * Restoring a revision brings back the Link it had.
+	 *
+	 * @dataProvider provide_link_types
+	 *
+	 * @param string $type Type of the Link.
+	 */
+	public function test_restoring_a_revision_restores_the_link( string $type ): void {
+		$link        = $this->link_of_type( $type );
+		$post_id     = $this->create_post( $this->linked_hotspots( $link ) );
 		$revision_id = _wp_put_post_revision( get_post( $post_id ) );
 		$this->assertIsInt( $revision_id );
 		acf_copy_postmeta( $post_id, $revision_id );
@@ -634,16 +1051,63 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		// The next request reads the restored values, not this one's cache.
 		acf_get_store( 'values' )->reset();
 
-		$this->assertSame( self::LINK, get_field( 'hotspots', $post_id )[0]['link'] );
+		$this->assertSame( $link, get_field( 'hotspots', $post_id )[0]['link'] );
 	}
 
 	/**
 	 * One Hotspot with a Link, slashed as ACF expects a list with backslashes.
 	 *
+	 * @param array<string, mixed> $link Link.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private function linked_hotspots(): array {
-		return wp_slash( array( self::UNLINKED + array( 'link' => self::LINK ) ) );
+	private function linked_hotspots( array $link = self::LINK ): array {
+		return wp_slash( array( self::UNLINKED + array( 'link' => $link ) ) );
+	}
+
+	/**
+	 * A Link as get_field() returns it, which can be saved too: LINK, or one
+	 * to a new page with the same Link Text.
+	 *
+	 * @param string $type Type of the Link.
+	 * @return array<string, mixed>
+	 */
+	private function link_of_type( string $type ): array {
+		if ( 'url' === $type ) {
+			return self::LINK;
+		}
+
+		$target_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+
+		return array(
+			'type'    => 'post',
+			'url'     => get_permalink( $target_id ),
+			'text'    => self::LINK['text'],
+			'post_id' => $target_id,
+		);
+	}
+
+	/**
+	 * A Link to a post as the editor submits it and the field stores it.
+	 *
+	 * @param mixed $post_id Linked Post.
+	 * @return array<string, mixed>
+	 */
+	private static function post_link( $post_id ): array {
+		return array(
+			'type'    => 'post',
+			'post_id' => $post_id,
+			'text'    => 'Go there',
+		);
+	}
+
+	/**
+	 * What the field stores of a Link: nothing derived from the Linked Post.
+	 *
+	 * @param array<string, mixed> $link Link as get_field() returns it.
+	 * @return array<string, mixed>
+	 */
+	private static function stored( array $link ): array {
+		return 'post' === $link['type'] ? array_diff_key( $link, array( 'url' => true ) ) : $link;
 	}
 
 	/**
@@ -661,6 +1125,35 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * The Link of a post's first Hotspot as the next request reads it: ACF
+	 * keeps the values it has read for the rest of the current one.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string, mixed>|null
+	 */
+	private function next_request_link( int $post_id ): ?array {
+		acf_get_store( 'values' )->reset();
+
+		return get_field( 'hotspots', $post_id )[0]['link'];
+	}
+
+	/**
+	 * The Hotspot Field of a post as ACF shows it in the editor.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function field_html( int $post_id ): string {
+		acf_get_store( 'values' )->reset();
+		$field          = acf_get_field( 'field_hotspot_tests_hotspots' );
+		$field['value'] = acf_get_value( $post_id, $field );
+
+		ob_start();
+		acf_render_field_wrap( $field );
+
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * The Link get_field() returns after saving one.
 	 *
 	 * @param mixed $link Link to save.
@@ -673,9 +1166,9 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	/**
 	 * Asserts that markup holds one Hotspot, whose Popover ends with a Link.
 	 *
-	 * @param array<string, string> $link    Link.
-	 * @param string                $html    Markup.
-	 * @param string                $context Where the markup was rendered.
+	 * @param array<string, mixed> $link    Link.
+	 * @param string               $html    Markup.
+	 * @param string               $context Where the markup was rendered.
 	 */
 	private function assertRendersLink( array $link, string $html, string $context ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- PHPUnit naming.
 		$links = $this->parse( $html )->query( '//*[@popover]/a[last()]' );

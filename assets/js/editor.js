@@ -14,6 +14,10 @@
  * is replaced as soon as that field changes; Hotspots keep their positions,
  * which are percentages of the image. A message says when no image has been
  * chosen yet, or when the Linked Image Field cannot be found.
+ *
+ * A Link to a post is picked from the results of WordPress's REST API search.
+ * The value only holds the post's ID: its title and type come from the search
+ * or, for a saved Link, from the field's markup.
  */
 ( function ( $, acf ) {
 	'use strict';
@@ -30,7 +34,20 @@
 			description: 'Description',
 			link: 'Link',
 			linkNone: 'None',
+			linkPost: 'Post',
 			linkUrl: 'URL',
+			postTypes: {},
+			searchPosts: 'Search posts',
+			searchHelp: 'Type part of a title, then choose a post with the arrow keys and Enter, or click it.',
+			searching: 'Searching…',
+			searchFailed: 'The search failed. Please try again.',
+			noPosts: 'No posts found.',
+			postsFound: 'Posts found: %s.',
+			noTitle: '(no title)',
+			hiddenPost: 'This post was deleted, or you are not allowed to see it.',
+			postChosen: '%s chosen.',
+			removePost: 'Remove the Link to %s',
+			removeHidden: 'Remove the Link to this post',
 			address: 'Address',
 			addressHelp: 'Starts with https://, http://, mailto: or tel:, or with / for a page of this site. Any other address is not saved.',
 			linkText: 'Link Text',
@@ -57,6 +74,13 @@
 	 * the editors linked to it.
 	 */
 	const editors = new Set();
+
+	/**
+	 * Title and type label of the posts the editors on the page have shown, by
+	 * ID. Shared and kept for as long as the page is open, as an ACF block may
+	 * show its fields again from markup older than the Link.
+	 */
+	const knownPosts = new Map();
 
 	$( document ).on( 'change', '.acf-field input', ( event ) => {
 		editors.forEach( ( editor ) => {
@@ -105,29 +129,57 @@
 	}
 
 	/**
-	 * A Link while it is being edited: its type ('' for None), its address
-	 * and its Link Text. The address and the text are kept when the type
-	 * changes, so choosing None by mistake loses nothing until the next save.
+	 * A Link while it is being edited: its type ('' for None), the ID of its
+	 * post (0 for none), its address and its Link Text. They are all kept when
+	 * the type changes, so choosing None by mistake loses nothing until the
+	 * next save.
 	 *
 	 * @param {?Object} link Stored Link, if any.
-	 * @return {{type: string, url: string, text: string}} Link being edited.
+	 * @return {{type: string, postId: number, url: string, text: string}} Link being edited.
 	 */
 	function editedLink( link ) {
 		return {
-			type: link?.type === 'url' ? 'url' : '',
+			type: [ 'post', 'url' ].includes( link?.type ) ? link.type : '',
+			postId: Number( link?.post_id ) || 0,
 			url: String( link?.url ?? '' ),
 			text: String( link?.text ?? '' ),
 		};
 	}
 
 	/**
-	 * A Hotspot as it is stored: without a Link when None is chosen.
+	 * A Hotspot as it is stored: without a Link when None is chosen, or with
+	 * only the destination its Link's type names.
 	 *
 	 * @param {Object} hotspot Hotspot being edited.
 	 * @return {Object} Hotspot to store.
 	 */
-	function storedHotspot( { link, ...hotspot } ) {
-		return link.type ? { ...hotspot, link } : hotspot;
+	function storedHotspot( { link: { type, postId, url, text }, ...hotspot } ) {
+		if ( ! type ) {
+			return hotspot;
+		}
+		return { ...hotspot, link: type === 'post' ? { type, post_id: postId, text } : { type, url, text } };
+	}
+
+	/**
+	 * Remembers the posts the server describes for a field's saved Links.
+	 *
+	 * @param {string} json Title and type by post ID, as JSON.
+	 */
+	function rememberPosts( json ) {
+		Object.entries( JSON.parse( json || '{}' ) ).forEach( ( [ id, post ] ) => knownPosts.set( Number( id ), post ) );
+	}
+
+	/**
+	 * The text of a title the REST API gives as HTML. The document made of it
+	 * is inert: nothing in the title runs or loads.
+	 *
+	 * @param {string} html Title.
+	 * @return {string} Plain text.
+	 */
+	function plainText( html ) {
+		const { body } = new DOMParser().parseFromString( html, 'text/html' );
+		body.querySelectorAll( 'script, style' ).forEach( ( node ) => node.remove() );
+		return body.textContent.replace( /\s+/g, ' ' ).trim();
 	}
 
 	/**
@@ -169,6 +221,176 @@
 	}
 
 	/**
+	 * How long, in milliseconds, the post search waits for typing to stop.
+	 */
+	const SEARCH_DELAY = 300;
+
+	/**
+	 * How many posts a search lists at most.
+	 */
+	const SEARCH_LIMIT = 20;
+
+	/**
+	 * Finds published posts for a text, best matches first.
+	 *
+	 * @param {string} text Text to search.
+	 * @return {Promise<Array<{id: number, title: string, type: string}>>} Posts.
+	 */
+	async function findPosts( text ) {
+		const query = new URLSearchParams( { search: text, type: 'post', per_page: String( SEARCH_LIMIT ), _fields: 'id,title,subtype' } );
+		Object.keys( strings.postTypes ).forEach( ( name ) => query.append( 'subtype[]', name ) );
+		const posts = await window.wp.apiFetch( { path: `/wp/v2/search?${ query }` } );
+		return posts.map( ( { id, title, subtype } ) => ( { id, title: plainText( title ), type: strings.postTypes[ subtype ] ?? subtype } ) );
+	}
+
+	/**
+	 * A search input with a list of results: a combobox with a listbox popup,
+	 * as the ARIA Authoring Practices describe it. Focus stays in the input;
+	 * the arrow keys move through the results, Enter picks one and Escape
+	 * closes the list.
+	 *
+	 * @param {string}   id       Prefix for the elements' IDs.
+	 * @param {Function} onPick   Receives the picked post.
+	 * @param {Function} announce Puts a message in a live region.
+	 * @return {Array<HTMLElement>} The elements, in order.
+	 */
+	function createPostSearch( id, onPick, announce ) {
+		const input = element( 'input', { type: 'text', id: `${ id }-search`, className: 'dotnote-editor__post-search', autocomplete: 'off' } );
+		const help = element( 'p', { id: `${ id }-search-help`, className: 'dotnote-editor__link-help', textContent: strings.searchHelp } );
+		const list = element( 'ul', { id: `${ id }-results`, className: 'dotnote-editor__post-results', hidden: true } );
+		// Announced through the field's live region, not from here.
+		const message = element( 'p', { className: 'dotnote-editor__post-message', hidden: true } );
+		const nodes = [ element( 'label', { htmlFor: input.id, textContent: strings.searchPosts } ), input, help, message, list ];
+
+		input.setAttribute( 'role', 'combobox' );
+		input.setAttribute( 'aria-autocomplete', 'list' );
+		input.setAttribute( 'aria-expanded', 'false' );
+		input.setAttribute( 'aria-controls', list.id );
+		input.setAttribute( 'aria-describedby', help.id );
+		list.setAttribute( 'role', 'listbox' );
+		list.setAttribute( 'aria-label', strings.searchPosts );
+
+		let posts = [];
+		let active = -1;
+		let timer = 0;
+		// The latest search: the answer to any other one is out of date.
+		let current = 0;
+
+		const say = ( text ) => {
+			message.textContent = text;
+			message.hidden = ! text;
+		};
+
+		const activate = ( index ) => {
+			active = index;
+			[ ...list.children ].forEach( ( option, position ) => option.setAttribute( 'aria-selected', String( position === index ) ) );
+			const option = list.children[ index ];
+			if ( option ) {
+				input.setAttribute( 'aria-activedescendant', option.id );
+				option.scrollIntoView( { block: 'nearest' } );
+			} else {
+				input.removeAttribute( 'aria-activedescendant' );
+			}
+		};
+
+		const show = ( found ) => {
+			posts = found;
+			list.replaceChildren(
+				...posts.map( ( post, index ) => {
+					const option = element( 'li', { id: `${ list.id }-${ index }`, className: 'dotnote-editor__post-result' } );
+					option.setAttribute( 'role', 'option' );
+					option.append(
+						element( 'span', { className: 'dotnote-editor__post-title', textContent: post.title || strings.noTitle } ),
+						' ',
+						element( 'span', { className: 'dotnote-editor__post-type', textContent: post.type } )
+					);
+					return option;
+				} )
+			);
+			list.hidden = ! posts.length;
+			input.setAttribute( 'aria-expanded', String( posts.length > 0 ) );
+			activate( -1 );
+		};
+
+		// Closes the list and drops the search under way, if any.
+		const close = () => {
+			window.clearTimeout( timer );
+			current++;
+			show( [] );
+			say( '' );
+		};
+
+		const search = async () => {
+			const text = input.value.trim();
+			close();
+			if ( ! text ) {
+				return;
+			}
+
+			const request = current;
+			let found = [];
+			let outcome;
+			say( strings.searching );
+			try {
+				found = await findPosts( text );
+				outcome = found.length ? format( strings.postsFound, String( found.length ) ) : strings.noPosts;
+			} catch {
+				outcome = strings.searchFailed;
+			}
+			if ( request !== current || ! input.isConnected ) {
+				return;
+			}
+			show( found );
+			say( found.length ? '' : outcome );
+			announce( outcome );
+		};
+
+		input.addEventListener( 'input', () => {
+			// Results of the previous text must not be picked for this one.
+			close();
+			timer = window.setTimeout( search, SEARCH_DELAY );
+		} );
+
+		input.addEventListener( 'keydown', ( event ) => {
+			if ( event.isComposing ) {
+				return;
+			}
+			if ( event.key === 'ArrowDown' || event.key === 'ArrowUp' ) {
+				event.preventDefault();
+				if ( posts.length ) {
+					const step = event.key === 'ArrowDown' ? 1 : -1;
+					activate( active < 0 && step < 0 ? posts.length - 1 : ( active + step + posts.length ) % posts.length );
+				} else if ( event.key === 'ArrowDown' ) {
+					search();
+				}
+			} else if ( event.key === 'Enter' ) {
+				// Never submits the form the field is in.
+				event.preventDefault();
+				if ( posts[ active ] ) {
+					onPick( posts[ active ] );
+				}
+			} else if ( event.key === 'Escape' && posts.length ) {
+				// Closes the list, not the dialog the field may be in.
+				event.preventDefault();
+				event.stopPropagation();
+				close();
+			}
+		} );
+
+		input.addEventListener( 'blur', close );
+		// Keeps the focus in the input, so a click does not close the list.
+		list.addEventListener( 'mousedown', ( event ) => event.preventDefault() );
+		list.addEventListener( 'click', ( event ) => {
+			const index = [ ...list.children ].indexOf( event.target.closest( '[role="option"]' ) );
+			if ( index >= 0 ) {
+				onPick( posts[ index ] );
+			}
+		} );
+
+		return nodes;
+	}
+
+	/**
 	 * Keys that move the selected Hotspot, and the direction they move it in.
 	 */
 	const ARROW_KEYS = {
@@ -201,6 +423,7 @@
 				return;
 			}
 
+			rememberPosts( control.dataset.linkedPosts );
 			this.hotspots = parseHotspots( this.$input().val() );
 			this.selected = -1;
 			this.drag = null;
@@ -733,17 +956,13 @@
 		onListInput( event ) {
 			const index = this.indexOf( event.target );
 			const hotspot = this.hotspots[ index ];
-			if ( ! hotspot ) {
+			// What is typed in the post search is not part of the Hotspot.
+			if ( ! hotspot || event.target.classList.contains( 'dotnote-editor__post-search' ) ) {
 				return;
 			}
 
 			if ( event.target.classList.contains( 'dotnote-editor__label' ) ) {
-				hotspot.label = event.target.value;
-				this.nameControls( index );
-				if ( hotspot.label.trim() ) {
-					this.missingLabel.delete( hotspot );
-				}
-				this.renderRowError( this.rowAt( index ) );
+				this.setLabel( index, event.target.value );
 			} else if ( event.target.classList.contains( 'dotnote-editor__description' ) ) {
 				hotspot.description = event.target.value;
 			} else if ( event.target.classList.contains( 'dotnote-editor__link-type' ) ) {
@@ -755,6 +974,59 @@
 				hotspot.link.text = event.target.value;
 			}
 			this.save();
+		},
+
+		/**
+		 * Changes a Hotspot's Label, and what is named after it.
+		 *
+		 * @param {number} index Hotspot index.
+		 * @param {string} label Label.
+		 */
+		setLabel( index, label ) {
+			const hotspot = this.hotspots[ index ];
+			hotspot.label = label;
+			this.nameControls( index );
+			if ( label.trim() ) {
+				this.missingLabel.delete( hotspot );
+			}
+			this.renderRowError( this.rowAt( index ) );
+		},
+
+		/**
+		 * Links a Hotspot to the post picked from the search. The post's title
+		 * becomes the Label only when there is none: from then on, the Label
+		 * is the editor's.
+		 *
+		 * @param {number} index Hotspot index.
+		 * @param {Object} post  Post: its ID, title and type.
+		 */
+		pickPost( index, { id, title, type } ) {
+			const hotspot = this.hotspots[ index ];
+			const row = this.rowAt( index );
+			knownPosts.set( id, { title, type } );
+			hotspot.link.postId = id;
+			if ( ! hotspot.label.trim() && title ) {
+				row.querySelector( '.dotnote-editor__label' ).value = title;
+				this.setLabel( index, title );
+			}
+			this.renderRowPost( row );
+			this.save();
+
+			row.querySelector( '.dotnote-editor__post-remove' ).focus();
+			this.announce( format( strings.postChosen, title || strings.noTitle ) );
+		},
+
+		/**
+		 * Removes a Hotspot's Linked Post, to pick another.
+		 *
+		 * @param {number} index Hotspot index.
+		 */
+		removePost( index ) {
+			const row = this.rowAt( index );
+			this.hotspots[ index ].link.postId = 0;
+			this.renderRowPost( row );
+			this.save();
+			row.querySelector( '.dotnote-editor__post-search' ).focus();
 		},
 
 		/**
@@ -806,8 +1078,44 @@
 		 * @param {HTMLElement} row List row.
 		 */
 		renderRowLink( row ) {
-			const hotspot = this.hotspots[ Number( row.dataset.index ) ];
-			row.querySelector( '.dotnote-editor__link-fields' ).hidden = ! hotspot.link.type;
+			const { type } = this.hotspots[ Number( row.dataset.index ) ].link;
+			row.querySelectorAll( '.dotnote-editor__link-fields' ).forEach( ( fields ) => {
+				fields.hidden = ! type || ! fields.dataset.linkTypes.split( ' ' ).includes( type );
+			} );
+		},
+
+		/**
+		 * Shows the Linked Post of a row's Hotspot with a button to remove it,
+		 * or the search to pick one.
+		 *
+		 * @param {HTMLElement} row List row.
+		 */
+		renderRowPost( row ) {
+			const index = Number( row.dataset.index );
+			const { postId } = this.hotspots[ index ].link;
+			const fields = row.querySelector( '.dotnote-editor__link-fields[data-link-types="post"]' );
+			const id = `dotnote-editor-${ ++uniqueId }-post`;
+
+			if ( ! postId ) {
+				fields.replaceChildren( ...createPostSearch( id, ( post ) => this.pickPost( index, post ), ( message ) => this.announce( message ) ) );
+				return;
+			}
+
+			const post = knownPosts.get( postId );
+			const title = post ? post.title || strings.noTitle : '';
+			const caption = element( 'span', { id, className: 'dotnote-editor__caption', textContent: strings.linkPost } );
+			const chosen = element( 'div', { className: 'dotnote-editor__post' } );
+			const remove = element( 'button', { type: 'button', className: 'button button-small dotnote-editor__post-remove', textContent: strings.removeText } );
+			chosen.setAttribute( 'role', 'group' );
+			chosen.setAttribute( 'aria-labelledby', id );
+			remove.setAttribute( 'aria-label', post ? format( strings.removePost, title ) : strings.removeHidden );
+			remove.addEventListener( 'click', () => this.removePost( index ) );
+			chosen.append( element( 'span', { className: 'dotnote-editor__post-title', textContent: post ? title : strings.hiddenPost } ) );
+			if ( post ) {
+				chosen.append( ' ', element( 'span', { className: 'dotnote-editor__post-type', textContent: post.type } ) );
+			}
+			chosen.append( ' ', remove );
+			fields.replaceChildren( caption, chosen );
 		},
 
 		/**
@@ -908,7 +1216,7 @@
 					} );
 
 					const linkType = element( 'select', { id: `${ id }-link`, className: 'dotnote-editor__link-type' } );
-					linkType.append( new Option( strings.linkNone, '' ), new Option( strings.linkUrl, 'url' ) );
+					linkType.append( new Option( strings.linkNone, '' ), new Option( strings.linkPost, 'post' ), new Option( strings.linkUrl, 'url' ) );
 					linkType.value = hotspot.link.type;
 					// A text input: a site path is not a URL to a "url" input.
 					const linkUrl = element( 'input', {
@@ -930,14 +1238,13 @@
 						className: 'dotnote-editor__link-text',
 						value: hotspot.link.text,
 					} );
-					const linkFields = element( 'div', { className: 'dotnote-editor__link-fields' } );
-					linkFields.append(
-						element( 'label', { htmlFor: linkUrl.id, textContent: strings.address } ),
-						linkUrl,
-						linkUrlHelp,
-						element( 'label', { htmlFor: linkText.id, textContent: strings.linkText } ),
-						linkText
-					);
+					// The inputs of the Link types named, shown for those only.
+					const linkFields = ( types, ...nodes ) => {
+						const fields = element( 'div', { className: 'dotnote-editor__link-fields' } );
+						fields.dataset.linkTypes = types;
+						fields.append( ...nodes );
+						return fields;
+					};
 
 					const button = ( action, text, disabled = false ) => {
 						const node = element( 'button', { type: 'button', className: 'button button-small', textContent: text, disabled } );
@@ -960,10 +1267,14 @@
 						description,
 						element( 'label', { htmlFor: linkType.id, textContent: strings.link } ),
 						linkType,
-						linkFields,
+						// Filled in by renderRowPost().
+						linkFields( 'post' ),
+						linkFields( 'url', element( 'label', { htmlFor: linkUrl.id, textContent: strings.address } ), linkUrl, linkUrlHelp ),
+						linkFields( 'post url', element( 'label', { htmlFor: linkText.id, textContent: strings.linkText } ), linkText ),
 						actions
 					);
 					this.renderRowError( row );
+					this.renderRowPost( row );
 					this.renderRowLink( row );
 					return row;
 				} )

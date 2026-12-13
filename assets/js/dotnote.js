@@ -72,7 +72,7 @@
 	 * when it has no Link, which the button's data leaves out.
 	 *
 	 * @param {HTMLElement} button Hotspot button.
-	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string}}} Hotspot.
+	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string, post_id: (number|undefined)}}} Hotspot.
 	 */
 	function hotspotOf( button ) {
 		try {
