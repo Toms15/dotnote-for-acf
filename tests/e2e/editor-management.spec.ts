@@ -328,6 +328,36 @@ test.describe( 'Managing Hotspots in the editor', () => {
 		await expect.poll( () => rowLabels( rows ) ).toEqual( [ 'A', 'C', 'B' ] );
 	} );
 
+	test( 'a Label and a Description with a literal &quot; survive reopening and saving, with every Hotspot', async ( { page: testPage } ) => {
+		const texts = { label: 'Write &quot; for "', description: 'Or &#34;, or &amp;quot; for &quot;' };
+		await start( testPage, [
+			{ x: 20, y: 20, label: 'A' },
+			{ x: 50, y: 50, label: 'B' },
+			{ x: 80, y: 80, label: 'Unrelated' },
+		] );
+		await rows.nth( 0 ).getByLabel( 'Label' ).fill( texts.label );
+		await rows.nth( 1 ).getByLabel( 'Description' ).fill( texts.description );
+		await save( page );
+
+		const expected = [
+			{ x: 20, y: 20, label: texts.label, description: '' },
+			{ x: 50, y: 50, label: 'B', description: texts.description },
+			{ x: 80, y: 80, label: 'Unrelated', description: '' },
+		];
+		expect( savedHotspots() ).toMatchObject( expected );
+
+		await openEditor( page, postId );
+		await expect( rows ).toHaveCount( 3 );
+		await expect( rows.nth( 0 ).getByLabel( 'Label' ) ).toHaveValue( texts.label );
+		await expect( rows.nth( 1 ).getByLabel( 'Description' ) ).toHaveValue( texts.description );
+
+		// Saved again without touching the field: the form sends the list as
+		// the page brought it.
+		await page.evaluate( ( title ) => ( window as any ).wp.data.dispatch( 'core/editor' ).editPost( { title } ), `Hotspot e2e management ${ suffix }, edited` );
+		await save( page );
+		expect( savedHotspots() ).toMatchObject( expected );
+	} );
+
 	test( 'every control is reachable by keyboard, shows its focus and is named after its Hotspot', async ( { page: testPage } ) => {
 		await start( testPage, [
 			{ x: 30, y: 30, label: 'Lamp' },
