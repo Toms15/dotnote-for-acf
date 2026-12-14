@@ -51,3 +51,42 @@ if ( function_exists( 'acf_get_instance' ) ) {
 }
 
 require_once __DIR__ . '/includes/class-hotspot-field-test-case.php';
+
+/**
+ * Lists the files in the uploads folder of the test site.
+ *
+ * @return list<string> Paths.
+ */
+function dotnote_tests_uploaded_files(): array {
+	$folder = wp_upload_dir( null, false )['basedir'];
+
+	if ( ! is_dir( $folder ) ) {
+		return array();
+	}
+
+	$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $folder, FilesystemIterator::SKIP_DOTS ) );
+
+	return array_keys( iterator_to_array( $files ) );
+}
+
+// Fails the run, whatever its tests' result, when the uploads folder holds
+// files it did not hold before. It only reports them: a file that appeared
+// meanwhile may not come from the tests.
+$dotnote_tests_files_before = dotnote_tests_uploaded_files();
+
+register_shutdown_function(
+	static function () use ( $dotnote_tests_files_before ): void {
+		$left_behind = array_diff( dotnote_tests_uploaded_files(), $dotnote_tests_files_before );
+
+		if ( array() === $left_behind ) {
+			return;
+		}
+
+		fwrite( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			STDERR,
+			"\nThe tests left files in the uploads folder. Upload images with create_image(), which deletes them, or delete them in the test:\n- "
+				. implode( "\n- ", $left_behind ) . "\n"
+		);
+		exit( 1 );
+	}
+);

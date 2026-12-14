@@ -67,6 +67,24 @@ The ACF download endpoint serves a given version with the `t` parameter; it need
 
 The environment must be running for everything except `lint:php`.
 
+### Files uploaded by the tests
+
+Tests delete the files they upload. PHPUnit tests upload images with `create_image()` (`tests/php/includes/class-hotspot-field-test-case.php`), which deletes them after each test, failed or not; Playwright specs delete theirs in `afterAll`. A PHPUnit run that leaves new files in the tests site's uploads folder fails and lists them (`tests/php/bootstrap.php`), so don't upload to that site during a run.
+
+Runs from before this cleanup existed, or killed halfway, may have left files behind, and thousands of them make PHPUnit slow. To clear them once, with the environment running, list the files first:
+
+```sh
+npx wp-env run tests-cli find wp-content/uploads -type f -name 'hotspot-photo*.jpg'
+```
+
+then delete them by adding `-delete`:
+
+```sh
+npx wp-env run tests-cli find wp-content/uploads -type f -name 'hotspot-photo*.jpg' -delete
+```
+
+`tests-cli` is the tests site (port 8889); `cli` would be the development site, with its own uploads. Only copies of the test image and their generated sizes match, and nothing else in the environment changes.
+
 ## Release files
 
 | Command | What it does |
