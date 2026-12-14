@@ -21,7 +21,8 @@ final class Linked_Post {
 	 * post search finds, which leaves out attachments, as long as their posts
 	 * have a page to visit.
 	 *
-	 * @return array<string, string> Singular labels, by post type.
+	 * @return array<string, string> Singular labels, by post type; the key of
+	 *                               a name that is all digits is an integer.
 	 */
 	public static function post_types(): array {
 		$types = get_post_types(
@@ -62,7 +63,8 @@ final class Linked_Post {
 	 * @return list<string> Post types.
 	 */
 	public static function allowed_types( $setting ): array {
-		$types  = array_keys( self::post_types() );
+		// PHP turns a name that is all digits into an integer as an array key.
+		$types  = array_map( 'strval', array_keys( self::post_types() ) );
 		$chosen = self::chosen_types( $setting );
 
 		return $chosen ? array_values( array_intersect( $types, $chosen ) ) : $types;

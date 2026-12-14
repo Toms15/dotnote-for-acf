@@ -53,7 +53,7 @@ class Hotspot_Field extends \acf_field {
 			$field,
 			array(
 				'label'        => __( 'Post types', 'dotnote-for-acf' ),
-				'instructions' => __( 'The kinds of posts a Hotspot can link to. Leave empty to allow all of these.', 'dotnote-for-acf' ),
+				'instructions' => __( 'The kinds of posts a Hotspot can link to. Leave empty to allow every post type in the list.', 'dotnote-for-acf' ),
 				'type'         => 'select',
 				'name'         => 'post_types',
 				'choices'      => self::post_type_choices( $field['post_types'] ?? array() ),
@@ -172,6 +172,7 @@ class Hotspot_Field extends \acf_field {
 				'searching'    => __( 'Searching…', 'dotnote-for-acf' ),
 				'searchFailed' => __( 'The search failed. Please try again.', 'dotnote-for-acf' ),
 				'noPosts'      => __( 'No posts found.', 'dotnote-for-acf' ),
+				'noPostTypes'  => __( 'This field allows no post type that is available. Ask the site builder to check its “Post types” setting.', 'dotnote-for-acf' ),
 				/* translators: %s: number of posts in the list of search results. */
 				'postsFound'   => __( 'Posts found: %s.', 'dotnote-for-acf' ),
 				'noTitle'      => __( '(no title)', 'dotnote-for-acf' ),

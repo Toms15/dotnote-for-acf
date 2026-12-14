@@ -121,6 +121,41 @@ class HotspotFieldTypeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A type whose name is all digits, which PHP turns into an integer as an
+	 * array key, is offered and stays chosen like any other, also when it is
+	 * gone.
+	 */
+	public function test_the_post_types_setting_offers_a_type_with_an_all_digit_name(): void {
+		$field   = static fn ( array $post_types ): array => acf_get_valid_field(
+			array(
+				'type'       => 'dotnote_hotspot',
+				'post_types' => $post_types,
+			)
+		);
+		register_post_type(
+			'2024',
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+				'labels'       => array( 'singular_name' => 'Edition' ),
+			)
+		);
+		$offered = $this->post_type_options( $field( array() ) );
+		$chosen  = $this->post_type_options( $field( array( '2024' ) ) );
+		unregister_post_type( '2024' );
+
+		$this->assertSame( array( 'Edition', false ), $offered['2024'] );
+		$this->assertSame( array( 'Edition', true ), $chosen['2024'] );
+		$this->assertCount( 3, $chosen );
+
+		foreach ( array( '2024', 2024 ) as $name ) {
+			$gone = $this->post_type_options( $field( array( $name ) ) );
+			$this->assertSame( array( '2024 (not available)', true ), $gone['2024'] );
+			$this->assertCount( 3, $gone );
+		}
+	}
+
+	/**
 	 * The options of the "Post types" setting in the field group editor.
 	 *
 	 * @param array $field Hotspot Field.

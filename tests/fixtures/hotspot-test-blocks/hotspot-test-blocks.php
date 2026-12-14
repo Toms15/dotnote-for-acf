@@ -51,6 +51,26 @@ add_filter(
 	}
 );
 
+/**
+ * Lets a test use a post type whose name is all digits: registered while the
+ * option `dotnote_tests_numeric_type` is set.
+ */
+add_action(
+	'init',
+	static function (): void {
+		if ( get_option( 'dotnote_tests_numeric_type' ) ) {
+			register_post_type(
+				'2024',
+				array(
+					'public'       => true,
+					'show_in_rest' => true,
+					'labels'       => array( 'singular_name' => 'Edition' ),
+				)
+			);
+		}
+	}
+);
+
 add_action(
 	'init',
 	static function (): void {

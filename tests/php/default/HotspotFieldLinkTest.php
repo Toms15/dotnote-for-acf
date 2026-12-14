@@ -130,7 +130,7 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		acf_get_store( 'fields' )->reset();
 
 		foreach ( get_post_types() as $post_type ) {
-			if ( str_starts_with( $post_type, 'link_test_' ) ) {
+			if ( str_starts_with( $post_type, 'link_test_' ) || '2024' === $post_type ) {
 				unregister_post_type( $post_type );
 			}
 		}
@@ -913,6 +913,57 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		register_post_type( 'link_test_plugin', $args );
 		$this->assertSame( $product['post_id'], $this->next_request_link( $post_id )['post_id'] );
 		$this->assertSame( array( 'link_test_plugin' ), $this->editor_post_types( $post_id ) );
+	}
+
+	/**
+	 * A type whose name is all digits, which PHP turns into an integer as an
+	 * array key, is linked like any other: in the field's value, on the page
+	 * and in the editor, which gets its name as text.
+	 *
+	 * @dataProvider provide_settings_allowing_a_numeric_type
+	 *
+	 * @param mixed    $setting The field's setting.
+	 * @param string[] $allowed Types it allows.
+	 */
+	public function test_a_post_type_with_an_all_digit_name_can_be_linked( $setting, array $allowed ): void {
+		register_post_type(
+			'2024',
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->set_post_types( $setting );
+		$target_id = self::factory()->post->create( array( 'post_type' => '2024' ) );
+		$link      = array( 'url' => get_permalink( $target_id ) ) + self::post_link( $target_id );
+		$post_id   = $this->create_post( $this->linked_hotspots( $link ) );
+
+		$this->assertEqualsCanonicalizing( $link, $this->next_request_link( $post_id ) );
+		$this->assertRendersLink( $link, dotnote_render( 'hotspots', $post_id ), 'dotnote_render()' );
+
+		$types = $this->editor_post_types( $post_id );
+		sort( $types, SORT_STRING );
+		$this->assertSame( $allowed, $types );
+		$described = json_decode( $this->read_attribute( $this->field_html( $post_id ), '//*[@data-linked-posts]', 'data-linked-posts' ), true );
+		$this->assertSame( '2024', $described[ $target_id ]['post_type'] );
+		$this->assertTrue( $described[ $target_id ]['linkable'] );
+
+		$this->set_post_types( array( 'page' ) );
+		$this->assertNull( $this->next_request_link( $post_id ), 'Not allowed.' );
+	}
+
+	/**
+	 * Settings that allow the type `2024`, which JSON may hold as a number.
+	 *
+	 * @return array<string, array{mixed, list<string>}>
+	 */
+	public static function provide_settings_allowing_a_numeric_type(): array {
+		return array(
+			'empty'            => array( array(), array( '2024', 'page', 'post' ) ),
+			'chosen'           => array( array( '2024' ), array( '2024' ) ),
+			'chosen, a number' => array( array( 2024, 'page' ), array( '2024', 'page' ) ),
+		);
 	}
 
 	/**

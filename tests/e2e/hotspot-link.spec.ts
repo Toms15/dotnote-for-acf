@@ -156,6 +156,15 @@ test.afterAll( () => {
 	` );
 } );
 
+/**
+ * Chooses the "Post types" of the top-level Hotspot Field.
+ *
+ * @param types Post types; none for every type.
+ */
+function setPostTypes( ...types: string[] ): void {
+	wpEval( `$field = acf_get_field( '${ hotspotFieldKey }' ); $field['post_types'] = json_decode( '${ JSON.stringify( types ) }' ); acf_update_field( $field ); $result = true;` );
+}
+
 test.describe( 'A Hotspot’s Link in the editor', () => {
 	// Tall enough for the block editor's meta box pane to show the whole field.
 	test.use( { viewport: { width: 1280, height: 1600 } } );
@@ -586,8 +595,6 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 	} );
 
 	test( 'with "Post types" chosen, the search finds only those, and a saved Link to another type says so and survives saving', async ( { page } ) => {
-		const setPostTypes = ( ...types: string[] ) =>
-			wpEval( `$field = acf_get_field( '${ hotspotFieldKey }' ); $field['post_types'] = json_decode( '${ JSON.stringify( types ) }' ); acf_update_field( $field ); $result = true;` );
 		const postId = createPost( [
 			{ x: 20, y: 20, label: 'Post', link: { type: 'post', post_id: zebra.post, text: '' } },
 			{ x: 50, y: 50, label: 'Page' },
@@ -598,7 +605,7 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 
 		try {
 			setPostTypes( 'page' );
-			let field = await openField( page, postId );
+			const field = await openField( page, postId );
 			const row = ( index: number ) => linkControls( field.getByRole( 'listitem' ).nth( index ) );
 
 			await expect( row( 0 ).chosen ).toContainText( `Zebra chair ${ suffix } Post` );
@@ -622,25 +629,73 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 			// Allowed again, the Link is back without saving the post.
 			setPostTypes( 'page', 'post' );
 			expect( savedLinks( postId ) ).toEqual( [ postLink( zebra.post ), postLink( zebra.page ) ] );
+		} finally {
+			setPostTypes();
+		}
+	} );
 
-			// Only a type that is gone: nothing to find, rather than everything.
+	test( 'when no type in "Post types" is available, the search says so instead of looking for posts', async ( { page } ) => {
+		const postId = createPost( [ { x: 20, y: 20, label: 'Lamp' } ] );
+
+		try {
 			setPostTypes( 'gone_type' );
-			field = await openField( page, postId );
-			await row( 1 ).remove.click();
+			const field = await openField( page, postId );
+			const row = field.getByRole( 'listitem' ).first();
+			const { type, search, results } = linkControls( row );
+			await type.selectOption( 'Post' );
 			const searches: string[] = [];
 			page.on( 'request', ( request ) => {
 				if ( isPostSearch( request.url() ) ) {
 					searches.push( request.url() );
 				}
 			} );
-			await row( 1 ).search.fill( 'Zebra' );
-			await expect( field.getByText( 'No posts found.' ).first() ).toBeVisible();
-			await expect( row( 1 ).results ).toHaveCount( 0 );
+			// On screen and to screen readers: other words won't help.
+			const noTypes = 'This field allows no post type that is available. Ask the site builder to check its “Post types” setting.';
+			const announced = await listen( field );
+			await search.fill( 'Zebra' );
+			await expect( row.getByText( noTypes ) ).toBeVisible();
+			await expect.poll( announced ).toEqual( [ noTypes ] );
+			await expect( field.getByText( 'No posts found.' ) ).toHaveCount( 0 );
+			await expect( results ).toHaveCount( 0 );
 			expect( searches ).toEqual( [] );
 		} finally {
 			setPostTypes();
 		}
 	} );
+
+	for ( const [ setting, types ] of [ [ 'empty', [] ], [ 'naming it', [ '2024' ] ] ] as const ) {
+		test( `posts of a type with an all-digit name are found and linked, with "Post types" ${ setting }`, async ( { page } ) => {
+			const title = `Quagga ${ suffix } ${ setting }`;
+
+			try {
+				wpEval( `$result = update_option( 'dotnote_tests_numeric_type', 1 );` );
+				setPostTypes( ...types );
+				const edition = Number( wp( 'post', 'create', '--post_type=2024', '--post_status=publish', `--post_title=${ title }`, '--porcelain' ) );
+				posts.push( edition );
+				const postId = createPost( [
+					{ x: 20, y: 20, label: 'Saved', link: { type: 'post', post_id: edition, text: '' } },
+					{ x: 50, y: 50, label: 'New' },
+				] );
+				const field = await openField( page, postId );
+				const row = ( index: number ) => linkControls( field.getByRole( 'listitem' ).nth( index ) );
+
+				await expect( row( 0 ).chosen ).toContainText( `${ title } Edition` );
+				await expect( row( 0 ).chosen ).not.toContainText( /does not allow/ );
+
+				await row( 1 ).type.selectOption( 'Post' );
+				await row( 1 ).search.fill( title );
+				await expect( row( 1 ).results ).toHaveText( [ `${ title } Edition` ] );
+				await row( 1 ).results.click();
+				await expect( row( 1 ).chosen ).toContainText( `${ title } Edition` );
+				await expect( row( 1 ).chosen ).not.toContainText( /does not allow/ );
+				await save( page );
+				expect( savedLinks( postId ).map( ( link ) => link?.post_id ) ).toEqual( [ edition, edition ] );
+			} finally {
+				setPostTypes();
+				wpEval( `$result = delete_option( 'dotnote_tests_numeric_type' );` );
+			}
+		} );
+	}
 
 	test( 'a saved Link to a post visitors cannot see shows the post to an editor who can, and survives saving', async ( { page } ) => {
 		const deletedId = Number( wp( 'post', 'create', '--post_type=page', '--post_status=publish', `--post_title=Deleted e2e ${ suffix }`, '--porcelain' ) );

@@ -42,6 +42,7 @@
 			searching: 'Searching…',
 			searchFailed: 'The search failed. Please try again.',
 			noPosts: 'No posts found.',
+			noPostTypes: 'This field allows no post type that is available. Ask the site builder to check its “Post types” setting.',
 			postsFound: 'Posts found: %s.',
 			noTitle: '(no title)',
 			hiddenPost: 'This post was deleted, or you are not allowed to see it.',
@@ -364,7 +365,8 @@
 			say( strings.searching );
 			try {
 				found = await findPosts( text, postTypes );
-				outcome = found.length ? format( strings.postsFound, String( found.length ) ) : strings.noPosts;
+				const nothing = postTypes.length ? strings.noPosts : strings.noPostTypes;
+				outcome = found.length ? format( strings.postsFound, String( found.length ) ) : nothing;
 			} catch {
 				outcome = strings.searchFailed;
 			}
