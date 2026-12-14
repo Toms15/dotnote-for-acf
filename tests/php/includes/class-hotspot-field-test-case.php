@@ -37,6 +37,13 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	private ?int $user_before_preview = null;
 
 	/**
+	 * Attachments create_image() uploaded in the current test.
+	 *
+	 * @var list<int>
+	 */
+	private array $uploaded_images = array();
+
+	/**
 	 * Registers the field group used by the tests.
 	 */
 	public function set_up(): void {
@@ -145,13 +152,17 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Uploads the test image into the media library.
+	 * Uploads the test image into the media library. tear_down() deletes it,
+	 * with the sizes WordPress generated: the database is rolled back after
+	 * each test, but files are not.
 	 *
 	 * @param string $alt Alternative text stored in the media library.
 	 * @return int Attachment ID.
 	 */
 	protected function create_image( string $alt = '' ): int {
 		$attachment_id = self::factory()->attachment->create_upload_object( dirname( __DIR__, 2 ) . '/fixtures/hotspot-photo.jpg' );
+
+		$this->uploaded_images[] = $attachment_id;
 
 		if ( '' !== $alt ) {
 			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt );
@@ -303,11 +314,18 @@ abstract class Hotspot_Field_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Undoes the render contexts a test built: closes every have_rows() loop
-	 * left open, ends the preview and restores the current user.
+	 * Undoes the render contexts a test built (closes every have_rows() loop
+	 * left open, ends the preview and restores the current user) and deletes
+	 * the images it uploaded. PHPUnit runs this after a failed test too.
 	 */
 	public function tear_down(): void {
 		$this->end_render_contexts();
+
+		// Before the rollback: WordPress finds the files through the database.
+		foreach ( $this->uploaded_images as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
+		}
+		$this->uploaded_images = array();
 
 		parent::tear_down();
 	}
