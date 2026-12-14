@@ -585,6 +585,63 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		expect( savedLinks( postId ) ).toEqual( [ null, postLink( zebra.post ) ] );
 	} );
 
+	test( 'with "Post types" chosen, the search finds only those, and a saved Link to another type says so and survives saving', async ( { page } ) => {
+		const setPostTypes = ( ...types: string[] ) =>
+			wpEval( `$field = acf_get_field( '${ hotspotFieldKey }' ); $field['post_types'] = json_decode( '${ JSON.stringify( types ) }' ); acf_update_field( $field ); $result = true;` );
+		const postId = createPost( [
+			{ x: 20, y: 20, label: 'Post', link: { type: 'post', post_id: zebra.post, text: '' } },
+			{ x: 50, y: 50, label: 'Page' },
+		] );
+		// The same post in a field that allows every type.
+		wpEval( `$result = update_field( '${ roomsFieldKey }', array( array( '${ roomsFieldKey }_hotspots' => array( array( 'x' => 10, 'y' => 10, 'label' => 'Bed', 'link' => array( 'type' => 'post', 'post_id' => ${ zebra.post } ) ) ) ) ), ${ postId } );` );
+		const notice = /This field does not allow links to this type of post/;
+
+		try {
+			setPostTypes( 'page' );
+			let field = await openField( page, postId );
+			const row = ( index: number ) => linkControls( field.getByRole( 'listitem' ).nth( index ) );
+
+			await expect( row( 0 ).chosen ).toContainText( `Zebra chair ${ suffix } Post` );
+			await expect( row( 0 ).chosen ).toContainText( notice );
+			await expect( row( 0 ).remove ).toHaveAccessibleDescription( notice );
+			const room = page.locator( `.acf-row:not(.acf-clone) .acf-field[data-key="${ roomsFieldKey }_hotspots"]` ).getByRole( 'listitem' );
+			await expect( linkControls( room ).chosen ).toContainText( `Zebra chair ${ suffix } Post` );
+			await expect( linkControls( room ).chosen ).not.toContainText( notice );
+
+			await row( 1 ).type.selectOption( 'Post' );
+			const requested = page.waitForRequest( ( request ) => isPostSearch( request.url() ) );
+			await row( 1 ).search.fill( 'Zebra' );
+			const params = searchParams( ( await requested ).url() );
+			expect( [ ...params ].filter( ( [ name ] ) => name.startsWith( 'subtype[' ) ).map( ( [ , value ] ) => value ) ).toEqual( [ 'page' ] );
+			await expect( row( 1 ).results ).toHaveText( [ `Zebra chair & <b>lamp</b> ${ suffix } Page` ] );
+			await row( 1 ).results.click();
+			await expect( row( 1 ).chosen ).not.toContainText( notice );
+			await save( page );
+			expect( savedLinks( postId ) ).toEqual( [ null, postLink( zebra.page ) ] );
+
+			// Allowed again, the Link is back without saving the post.
+			setPostTypes( 'page', 'post' );
+			expect( savedLinks( postId ) ).toEqual( [ postLink( zebra.post ), postLink( zebra.page ) ] );
+
+			// Only a type that is gone: nothing to find, rather than everything.
+			setPostTypes( 'gone_type' );
+			field = await openField( page, postId );
+			await row( 1 ).remove.click();
+			const searches: string[] = [];
+			page.on( 'request', ( request ) => {
+				if ( isPostSearch( request.url() ) ) {
+					searches.push( request.url() );
+				}
+			} );
+			await row( 1 ).search.fill( 'Zebra' );
+			await expect( field.getByText( 'No posts found.' ).first() ).toBeVisible();
+			await expect( row( 1 ).results ).toHaveCount( 0 );
+			expect( searches ).toEqual( [] );
+		} finally {
+			setPostTypes();
+		}
+	} );
+
 	test( 'a saved Link to a post visitors cannot see shows the post to an editor who can, and survives saving', async ( { page } ) => {
 		const deletedId = Number( wp( 'post', 'create', '--post_type=page', '--post_status=publish', `--post_title=Deleted e2e ${ suffix }`, '--porcelain' ) );
 		const postId = createPost( [

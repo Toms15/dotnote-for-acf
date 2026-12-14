@@ -38,6 +38,19 @@ function dotnote_test_block_render( array $block ): void { // phpcs:ignore Gener
 	require __DIR__ . '/blocks/render.php';
 }
 
+/**
+ * Lets a test choose a block's "Post types": the option
+ * `dotnote_tests_post_types` holds them by field key.
+ */
+add_filter(
+	'acf/load_field/type=dotnote_hotspot',
+	static function ( array $field ): array {
+		$post_types = (array) get_option( 'dotnote_tests_post_types', array() );
+
+		return isset( $post_types[ $field['key'] ] ) ? array( 'post_types' => $post_types[ $field['key'] ] ) + $field : $field;
+	}
+);
+
 add_action(
 	'init',
 	static function (): void {

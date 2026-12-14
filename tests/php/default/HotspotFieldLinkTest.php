@@ -46,6 +46,13 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	private int $image_id;
 
 	/**
+	 * Fields set_post_types() changed, as they were, by key.
+	 *
+	 * @var array<string, array>
+	 */
+	private array $changed_fields = array();
+
+	/**
 	 * Uploads the test image and registers a field group holding Hotspot
 	 * Fields in a repeater and in a flexible content layout.
 	 */
@@ -109,6 +116,26 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Restores the fields and unregisters the post types the test changed or
+	 * registered: both outlive a test.
+	 */
+	public function tear_down(): void {
+		foreach ( $this->changed_fields as $key => $field ) {
+			acf_get_local_store( 'fields' )->set( $key, $field );
+		}
+		$this->changed_fields = array();
+		acf_get_store( 'fields' )->reset();
+
+		foreach ( get_post_types() as $post_type ) {
+			if ( str_starts_with( $post_type, 'link_test_' ) ) {
+				unregister_post_type( $post_type );
+			}
+		}
+
+		parent::tear_down();
 	}
 
 	/**
@@ -789,6 +816,234 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * With "Post types" chosen, a Link to a post of another type is no Link,
+	 * for get_field() and on the page, also when a request submits such a post
+	 * directly. The Link stays stored, through a save in the editor too, so
+	 * that allowing the type again brings it back.
+	 */
+	public function test_a_linked_post_of_a_type_the_field_does_not_allow_is_no_link_until_allowed(): void {
+		$page     = $this->link_of_type( 'post' );
+		$post     = self::post_link( self::factory()->post->create() );
+		$hotspots = array( self::UNLINKED + array( 'link' => $page ), self::UNLINKED + array( 'link' => $post ) );
+
+		$this->set_post_types( array( 'post' ) );
+		$post_id = $this->create_post( wp_slash( wp_json_encode( $hotspots ) ) );
+
+		$this->assertNull( $this->next_request_link( $post_id ) );
+		$this->assertSame( $post['post_id'], get_field( 'hotspots', $post_id )[1]['link']['post_id'] );
+
+		$only_post = $this->comparable( dotnote_render_hotspots( array( self::UNLINKED, $hotspots[1] ), $this->image_id ) );
+		foreach ( array(
+			'dotnote_render()'          => dotnote_render( 'hotspots', $post_id ),
+			'shortcode'                 => do_shortcode( sprintf( '[dotnote name="hotspots" post_id="%d"]', $post_id ) ),
+			'dotnote_render_hotspots()' => dotnote_render_hotspots( get_field( 'hotspots', $post_id ), $this->image_id ),
+		) as $entry_point => $html ) {
+			$this->assertSame( $only_post, $this->comparable( $html ), "{$entry_point}: as without a Link, data for the event included." );
+		}
+
+		// Opened and saved in the editor, as the browser submits it.
+		$value = $this->parse( $this->field_html( $post_id ) )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
+		$this->save_hotspots( $post_id, wp_slash( $value ) );
+		$this->assertNull( $this->next_request_link( $post_id ) );
+
+		$this->set_post_types( array( 'post', 'page' ) );
+		$this->assertSame( $page, $this->next_request_link( $post_id ) );
+		$html = dotnote_render( 'hotspots', $post_id );
+		$this->assertSame( 2, substr_count( $html, '<a ' ), 'Allowed again.' );
+		$this->assertStringContainsString( esc_url( $page['url'] ), $html );
+	}
+
+	/**
+	 * Without "Post types" chosen, every type that can be linked is allowed:
+	 * also for a field saved before the setting existed, whose settings do not
+	 * mention it.
+	 *
+	 * @dataProvider provide_empty_post_types
+	 *
+	 * @param mixed $setting The field's setting.
+	 */
+	public function test_an_empty_post_types_setting_allows_every_type( $setting ): void {
+		$page    = $this->link_of_type( 'post' );
+		$post_id = $this->create_post( $this->linked_hotspots( $page ) );
+
+		$this->set_post_types( $setting );
+
+		$this->assertSame( $page, $this->next_request_link( $post_id ) );
+		$this->assertEqualsCanonicalizing( array( 'post', 'page' ), $this->editor_post_types( $post_id ) );
+	}
+
+	/**
+	 * What an empty setting may be: as left out, as ACF's form submits it, and
+	 * as PHP or JSON may hold it.
+	 *
+	 * @return array<string, array{mixed}>
+	 */
+	public static function provide_empty_post_types(): array {
+		return array(
+			'missing'      => array( null ),
+			'empty list'   => array( array() ),
+			'empty string' => array( '' ),
+			'blank item'   => array( array( '' ) ),
+		);
+	}
+
+	/**
+	 * A chosen type that is gone, as when its plugin is off, allows nothing
+	 * rather than every type; when it is back, so are the Links.
+	 */
+	public function test_a_chosen_type_that_is_not_registered_does_not_allow_every_type(): void {
+		$args = array(
+			'public'       => true,
+			'show_in_rest' => true,
+		);
+		register_post_type( 'link_test_plugin', $args );
+		$this->set_post_types( array( 'link_test_plugin' ) );
+		$product = self::post_link( self::factory()->post->create( array( 'post_type' => 'link_test_plugin' ) ) );
+		$page    = $this->link_of_type( 'post' );
+		$post_id = $this->create_post( wp_slash( array( self::UNLINKED + array( 'link' => $product ), self::UNLINKED + array( 'link' => $page ) ) ) );
+
+		unregister_post_type( 'link_test_plugin' );
+		acf_get_store( 'values' )->reset();
+		$this->assertSame( array( null, null ), array_column( get_field( 'hotspots', $post_id ), 'link' ) );
+		$this->assertSame( array(), $this->editor_post_types( $post_id ), 'Nothing to search.' );
+
+		$value = $this->parse( $this->field_html( $post_id ) )->query( '//input[@type="hidden"]' )->item( 0 )->getAttribute( 'value' );
+		$this->save_hotspots( $post_id, wp_slash( $value ) );
+
+		register_post_type( 'link_test_plugin', $args );
+		$this->assertSame( $product['post_id'], $this->next_request_link( $post_id )['post_id'] );
+		$this->assertSame( array( 'link_test_plugin' ), $this->editor_post_types( $post_id ) );
+	}
+
+	/**
+	 * The setting cannot allow what can never be linked.
+	 */
+	public function test_the_post_types_setting_cannot_allow_attachments(): void {
+		$post_id = $this->create_post( array() );
+		$this->set_post_types( array( 'attachment', 'page' ) );
+		update_post_meta( $post_id, 'hotspots', $this->linked_hotspots( self::post_link( $this->image_id ) ) );
+
+		$this->assertNull( $this->next_request_link( $post_id ) );
+		$this->assertSame( array( 'page' ), $this->editor_post_types( $post_id ) );
+	}
+
+	/**
+	 * Each Hotspot Field follows its own "Post types", in repeater rows and
+	 * flexible content layouts of another post than the current one too.
+	 */
+	public function test_post_types_apply_in_rows_and_layouts(): void {
+		$link       = $this->link_of_type( 'post' );
+		$current_id = $this->create_post( array( self::UNLINKED ) );
+		$post_id    = $this->create_post( $this->linked_hotspots( $link ) );
+		$this->go_to( get_permalink( $current_id ) );
+		the_post();
+
+		foreach ( array(
+			'rooms'    => 'room',
+			'sections' => 'map',
+		) as $name => $key ) {
+			$row = array(
+				"field_link_tests_{$key}_photo"    => $this->image_id,
+				"field_link_tests_{$key}_hotspots" => $this->linked_hotspots( $link ),
+			);
+			update_field( "field_link_tests_{$name}", array( 'sections' === $name ? array( 'acf_fc_layout' => 'map' ) + $row : $row ), $post_id );
+
+			foreach ( array(
+				'post' => false,
+				'page' => true,
+			) as $allowed => $has_link ) {
+				$this->set_post_types( array( $allowed ), "field_link_tests_{$key}_hotspots" );
+				acf_get_store( 'values' )->reset();
+
+				$this->assertSame( $has_link ? $link : null, get_field( $name, $post_id )[0]['hotspots'][0]['link'], "{$name}, {$allowed}s allowed" );
+				foreach ( $this->render_foreign_rows( $name, $post_id, static fn (): string => dotnote_render( 'hotspots' ) ) as $html ) {
+					$this->assertSame( $has_link, str_contains( $html, '<a ' ), "{$name}, {$allowed}s allowed" );
+				}
+				$this->assertSame( $link, $this->next_request_link( $post_id ), 'The top-level field allows every type.' );
+			}
+		}
+	}
+
+	/**
+	 * Hotspot Fields in ACF blocks follow their "Post types" on the page and in
+	 * the block editor's preview, and keep the stored Link.
+	 *
+	 * @dataProvider provide_every_block_name
+	 *
+	 * @param string $block_name Test block.
+	 */
+	public function test_post_types_apply_in_acf_blocks( string $block_name ): void {
+		$link = $this->link_of_type( 'post' );
+		$key  = 'field_' . str_replace( array( 'acf/', '-' ), array( '', '_' ), $block_name ) . '_hotspots';
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$block = $this->block_markup( $block_name, $this->image_id, array( self::UNLINKED + array( 'link' => self::stored( $link ) ) ) );
+
+		$this->set_post_types( array( 'post' ), $key );
+		$post_id = $this->create_post_with_blocks( $block );
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+		$content = get_the_content();
+
+		$preview = $this->render_block_preview( $block, $post_id );
+		$this->assertStringContainsString( 'popovertarget', $preview );
+		$this->assertStringNotContainsString( '<a ', $preview );
+		$html = $this->render_blocks( $content );
+		$this->assertStringContainsString( 'popovertarget', $html );
+		$this->assertStringNotContainsString( '<a ', $html );
+
+		$this->set_post_types( array( 'page' ), $key );
+		acf_get_store( 'values' )->reset();
+		$this->assertRendersLink( $link, $this->render_blocks( $content ), 'Allowed again.' );
+	}
+
+	/**
+	 * Every test block, storing its values in the block or in post meta.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_every_block_name(): array {
+		return self::block_names() + array( 'ACF block saving to post meta' => array( self::META_BLOCK ) );
+	}
+
+	/**
+	 * Limiting the post types costs no queries, on a page or in the editor,
+	 * whether the Linked Posts are of an allowed type or not.
+	 */
+	public function test_the_post_types_setting_needs_no_more_queries(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$hotspots = array();
+		foreach ( array( 'post', 'page', 'post', 'page' ) as $post_type ) {
+			$hotspots[] = self::UNLINKED + array( 'link' => self::post_link( self::factory()->post->create( array( 'post_type' => $post_type ) ) ) );
+		}
+		$post_id = $this->create_post( wp_slash( $hotspots ) );
+		$queries = array();
+
+		foreach ( array(
+			'all'  => array(),
+			'some' => array( 'post' ),
+			'gone' => array( 'link_test_gone' ),
+		) as $setting => $post_types ) {
+			$this->set_post_types( $post_types );
+			foreach ( array(
+				'page'   => fn (): string => dotnote_render( 'hotspots', $post_id ),
+				'editor' => fn (): string => $this->field_html( $post_id ),
+			) as $where => $render ) {
+				acf_get_store( 'values' )->reset();
+				wp_cache_flush();
+				$before = get_num_queries();
+				$this->assertStringContainsString( 'Jerry', $render() );
+
+				$queries[ $where ][ $setting ] = get_num_queries() - $before;
+			}
+		}
+
+		foreach ( $queries as $where => $counts ) {
+			$this->assertLessThanOrEqual( $counts['all'], $counts['some'], "Some types, {$where}." );
+			$this->assertLessThanOrEqual( $counts['all'], $counts['gone'], "No type, {$where}." );
+		}
+	}
+
+	/**
 	 * A Link of type Post without a post is no Link, and raises no validation
 	 * error.
 	 *
@@ -1296,6 +1551,34 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 		acf_get_store( 'values' )->reset();
 
 		return get_field( 'hotspots', $post_id )[0]['link'];
+	}
+
+	/**
+	 * Gives a Hotspot Field another "Post types" setting, as the next request
+	 * reads it.
+	 *
+	 * @param mixed  $setting The setting; null for a field without it.
+	 * @param string $key     Field key.
+	 */
+	private function set_post_types( $setting, string $key = 'field_hotspot_tests_hotspots' ): void {
+		$field = acf_get_local_store( 'fields' )->get( $key );
+		$this->assertIsArray( $field );
+		$this->changed_fields += array( $key => $field );
+		unset( $field['post_types'] );
+
+		acf_get_local_store( 'fields' )->set( $key, null === $setting ? $field : array( 'post_types' => $setting ) + $field );
+		acf_get_store( 'fields' )->reset();
+		acf_get_store( 'values' )->reset();
+	}
+
+	/**
+	 * The post types the editor may search for a post's Hotspots.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return list<string>
+	 */
+	private function editor_post_types( int $post_id ): array {
+		return json_decode( $this->read_attribute( $this->field_html( $post_id ), '//*[@data-post-types]', 'data-post-types' ), true );
 	}
 
 	/**

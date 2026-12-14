@@ -40,6 +40,35 @@ final class Linked_Post {
 	}
 
 	/**
+	 * The post types a Hotspot Field's "Post types" setting names, whether
+	 * they can be linked now or not.
+	 *
+	 * @param mixed $setting The setting: a list, one post type, or nothing.
+	 * @return list<string> Post types; none when the setting is empty.
+	 */
+	public static function chosen_types( $setting ): array {
+		$names = array_map( 'strval', array_filter( (array) $setting, 'is_scalar' ) );
+
+		return array_values( array_unique( array_filter( $names, static fn ( string $name ): bool => '' !== $name ) ) );
+	}
+
+	/**
+	 * The post types a Hotspot Field lets its Hotspots link to: of those that
+	 * can be linked, the ones its "Post types" setting names, or all when it
+	 * is empty. A setting that only names types that cannot be linked now (the
+	 * plugin registering them is off, say) allows none: it is not empty.
+	 *
+	 * @param mixed $setting The setting, as chosen_types() takes it.
+	 * @return list<string> Post types.
+	 */
+	public static function allowed_types( $setting ): array {
+		$types  = array_keys( self::post_types() );
+		$chosen = self::chosen_types( $setting );
+
+		return $chosen ? array_values( array_intersect( $types, $chosen ) ) : $types;
+	}
+
+	/**
 	 * Loads posts, with the terms permalinks may need, in as many queries as
 	 * one takes. To call before looking at each of several posts. A deleted
 	 * post still costs a query each time it is looked at, as WordPress does
@@ -73,12 +102,14 @@ final class Linked_Post {
 	/**
 	 * The current permalink of a post, for visitors.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int           $post_id Post ID.
+	 * @param string[]|null $types   Post types allowed_types() gave; null for
+	 *                               every type that can be linked.
 	 * @return string|null Permalink, or null when the post is gone, is not
-	 *                     publicly viewable or cannot be linked.
+	 *                     publicly viewable or is not of an allowed type.
 	 */
-	public static function url( int $post_id ): ?string {
-		if ( ! isset( self::post_types()[ (string) get_post_type( $post_id ) ] ) || ! is_post_publicly_viewable( $post_id ) ) {
+	public static function url( int $post_id, ?array $types = null ): ?string {
+		if ( ! in_array( get_post_type( $post_id ), $types ?? self::allowed_types( null ), true ) || ! is_post_publicly_viewable( $post_id ) ) {
 			return null;
 		}
 
@@ -115,21 +146,23 @@ final class Linked_Post {
 	 * What the editor shows of a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array{title: string, type: string, linkable: bool}|null Title,
-	 *         as plain text, post type label, and whether posts of that type
-	 *         can be linked; null when the current user cannot see it.
+	 * @return array{title: string, type: string, post_type: string, linkable: bool}|null
+	 *         Title, as plain text, post type label and name, and whether posts
+	 *         of that type can be linked in any field; null when the current user cannot see it.
 	 */
 	public static function describe( int $post_id ): ?array {
 		if ( ! self::is_visible_to_user( $post_id ) ) {
 			return null;
 		}
 
-		$type = get_post_type_object( (string) get_post_type( $post_id ) );
+		$post_type = (string) get_post_type( $post_id );
+		$type      = get_post_type_object( $post_type );
 
 		return array(
-			'title'    => trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
-			'type'     => null !== $type ? (string) $type->labels->singular_name : '',
-			'linkable' => self::may_be_stored( $post_id ),
+			'title'     => trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
+			'type'      => null !== $type ? (string) $type->labels->singular_name : '',
+			'post_type' => $post_type,
+			'linkable'  => self::may_be_stored( $post_id ),
 		);
 	}
 }
