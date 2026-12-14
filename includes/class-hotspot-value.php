@@ -81,7 +81,7 @@ final class Hotspot_Value {
 	 * @return array Normalized list.
 	 */
 	public static function to_store( $raw ): array {
-		return self::map_post_links( $raw, static fn ( array $link ): ?array => Linked_Post::may_be_stored( $link['post_id'] ) ? $link : null );
+		return self::map_post_links( $raw, array( Linked_Post::class, 'may_be_stored' ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
 	}
 
 	/**
@@ -96,16 +96,13 @@ final class Hotspot_Value {
 	public static function resolve( $raw ): array {
 		return self::map_post_links(
 			$raw,
-			static function ( array $link ): ?array {
-				$url = Linked_Post::url( $link['post_id'] );
-
-				return null === $url ? null : array(
-					'type'    => 'post',
-					'url'     => $url,
-					'text'    => $link['text'],
-					'post_id' => $link['post_id'],
-				);
-			}
+			array( Linked_Post::class, 'url' ),
+			static fn ( array $link, ?string $url ): ?array => null === $url ? null : array(
+				'type'    => 'post',
+				'url'     => $url,
+				'text'    => $link['text'],
+				'post_id' => $link['post_id'],
+			)
 		);
 	}
 
@@ -117,24 +114,30 @@ final class Hotspot_Value {
 	 * @return array Normalized list.
 	 */
 	public static function visible_to_user( $raw ): array {
-		return self::map_post_links( $raw, static fn ( array $link ): ?array => Linked_Post::is_visible_to_user( $link['post_id'] ) ? $link : null );
+		return self::map_post_links( $raw, array( Linked_Post::class, 'is_visible_to_user' ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
 	}
 
 	/**
-	 * Normalizes a list and replaces its Links to posts.
+	 * Normalizes a list and replaces its Links to posts. Each post is looked
+	 * up once, also when several Hotspots link to it.
 	 *
 	 * @param mixed    $raw     Raw value, as normalize() takes it.
-	 * @param callable $replace Receives a stored Link to a post; returns the
-	 *                          Link to use, or null for none.
+	 * @param callable $look_up Receives a post ID; returns what $replace needs
+	 *                          to know about the post.
+	 * @param callable $replace Receives a stored Link to a post, and what
+	 *                          $look_up returned for it; returns the Link to
+	 *                          use, or null for none.
 	 */
-	private static function map_post_links( $raw, callable $replace ): array {
+	private static function map_post_links( $raw, callable $look_up, callable $replace ): array {
 		$hotspots = self::normalize( $raw );
-		Linked_Post::prime( self::post_ids( $hotspots ) );
+		$post_ids = array_unique( self::post_ids( $hotspots ) );
+		Linked_Post::prime( $post_ids );
+		$answers = array_combine( $post_ids, array_map( $look_up, $post_ids ) );
 
 		return array_map(
-			static function ( array $hotspot ) use ( $replace ): array {
+			static function ( array $hotspot ) use ( $answers, $replace ): array {
 				if ( 'post' === ( $hotspot['link']['type'] ?? null ) ) {
-					$hotspot['link'] = $replace( $hotspot['link'] );
+					$hotspot['link'] = $replace( $hotspot['link'], $answers[ $hotspot['link']['post_id'] ] );
 				}
 
 				return $hotspot;

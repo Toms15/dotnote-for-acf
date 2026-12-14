@@ -733,6 +733,46 @@ class HotspotFieldLinkTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * WordPress does not remember that a post is missing, so each look at a
+	 * deleted one is a query: one read looks once, also when several Hotspots
+	 * link to it, on a page and in the editor.
+	 */
+	public function test_a_deleted_linked_post_costs_at_most_one_query(): void {
+		$this->set_permalink_structure( '/%category%/%postname%/' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$queries = array();
+
+		foreach ( array( 1, 11 ) as $count ) {
+			$hotspots = array();
+			foreach ( self::factory()->post->create_many( $count ) as $target_id ) {
+				$hotspot = self::UNLINKED + array( 'link' => self::post_link( $target_id ) );
+				array_push( $hotspots, $hotspot, $hotspot );
+			}
+			$post_id = $this->create_post( wp_slash( $hotspots ) );
+			foreach ( $hotspots as $hotspot ) {
+				wp_delete_post( $hotspot['link']['post_id'], true );
+			}
+
+			foreach ( array(
+				'page'   => fn (): string => dotnote_render( 'hotspots', $post_id ),
+				'editor' => fn (): string => $this->field_html( $post_id ),
+			) as $where => $render ) {
+				acf_get_store( 'values' )->reset();
+				wp_cache_flush();
+				$before = get_num_queries();
+				$html   = $render();
+
+				$queries[ $where ][ $count ] = get_num_queries() - $before;
+				$this->assertStringContainsString( 'Jerry', $html );
+			}
+		}
+
+		foreach ( $queries as $where => $counts ) {
+			$this->assertLessThanOrEqual( 10, $counts[11] - $counts[1], "Queries of 10 more deleted posts: $where." );
+		}
+	}
+
+	/**
 	 * A custom post type that is public and in the REST API can be linked.
 	 */
 	public function test_posts_of_a_custom_type_can_be_linked(): void {
