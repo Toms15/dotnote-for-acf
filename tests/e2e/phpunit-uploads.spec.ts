@@ -48,6 +48,23 @@ function uploads( container: 'cli' | 'tests-cli' ): string[] {
 }
 
 /**
+ * The files added to the tests site since an earlier list. Deletes those a
+ * test here may have left, by name: others may come from someone using the
+ * site.
+ *
+ * @param before Files there were.
+ * @param ours   Matches the names of the test's files.
+ */
+function takeAdded( before: string[], ours: RegExp ): string[] {
+	const added = uploads( 'tests-cli' ).filter( ( file ) => ! before.includes( file ) );
+	const left = added.filter( ( file ) => ours.test( file ) );
+	if ( left.length ) {
+		runOk( 'tests-cli', 'rm', '-f', ...left );
+	}
+	return added;
+}
+
+/**
  * Runs PHPUnit on a test class of tests/fixtures/phpunit.
  *
  * @param name Test class.
@@ -72,10 +89,12 @@ test.describe( 'Files uploaded by PHPUnit tests', () => {
 		expect( testsSite ).toContain( olderFile );
 
 		const { status, output } = phpunit( 'FailingUploadTest' );
+		const added = takeAdded( testsSite, /\/hotspot-photo[^/]*\.jpg$/ );
 
 		expect( output ).toContain( 'Failed on purpose after the upload.' );
 		expect( output ).not.toContain( 'left files in the uploads folder' );
 		expect( status ).not.toBe( 0 );
+		expect( added ).toEqual( [] );
 		expect( uploads( 'tests-cli' ) ).toEqual( testsSite );
 		expect( uploads( 'cli' ) ).toEqual( developmentSite );
 	} );
@@ -84,10 +103,7 @@ test.describe( 'Files uploaded by PHPUnit tests', () => {
 		const before = uploads( 'tests-cli' );
 
 		const { status, output } = phpunit( 'StrayUploadTest' );
-		const added = uploads( 'tests-cli' ).filter( ( file ) => ! before.includes( file ) );
-		if ( added.length ) {
-			runOk( 'tests-cli', 'rm', '-f', ...added );
-		}
+		const added = takeAdded( before, /\/dotnote-stray-upload(-\d+)?\.txt$/ );
 
 		expect( output ).toContain( 'OK (1 test' );
 		expect( output ).toContain( 'left files in the uploads folder' );
