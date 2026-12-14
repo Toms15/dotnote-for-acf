@@ -268,7 +268,8 @@
 	 *
 	 * @param {string}   id       Prefix for the elements' IDs.
 	 * @param {Function} onPick   Receives the picked post.
-	 * @param {Function} announce Puts a message in a live region.
+	 * @param {Function} announce Puts a message in a live region; returns a
+	 *                            function that cancels it while it waits.
 	 * @return {Array<HTMLElement>} The elements, in order.
 	 */
 	function createPostSearch( id, onPick, announce ) {
@@ -292,6 +293,8 @@
 		let timer = 0;
 		// The latest search: the answer to any other one is out of date.
 		let current = 0;
+		// Cancels the announcement of its outcome, if still waiting.
+		let cancelAnnouncement = () => {};
 
 		const say = ( text ) => {
 			message.textContent = text;
@@ -329,9 +332,11 @@
 			activate( -1 );
 		};
 
-		// Closes the list and drops the search under way, if any.
+		// Closes the list and drops the search under way, if any, with the
+		// announcement of its outcome.
 		const close = () => {
 			window.clearTimeout( timer );
+			cancelAnnouncement();
 			current++;
 			show( [] );
 			say( '' );
@@ -359,7 +364,7 @@
 			}
 			show( found );
 			say( found.length ? '' : outcome );
-			announce( outcome );
+			cancelAnnouncement = announce( outcome );
 		};
 
 		input.addEventListener( 'input', () => {
@@ -958,13 +963,16 @@
 		 * emptied first: the same text again would not be announced.
 		 *
 		 * @param {string} message Message.
+		 * @return {Function} Cancels this message, and no other, while it waits.
 		 */
 		announce( message ) {
 			window.clearTimeout( this.statusTimer );
 			this.status.textContent = '';
-			this.statusTimer = window.setTimeout( () => {
+			const timer = window.setTimeout( () => {
 				this.status.textContent = message;
 			}, ANNOUNCE_DELAY );
+			this.statusTimer = timer;
+			return () => window.clearTimeout( timer );
 		},
 
 		/**
@@ -1130,6 +1138,13 @@
 			chosen.setAttribute( 'role', 'group' );
 			chosen.setAttribute( 'aria-labelledby', id );
 			remove.setAttribute( 'aria-label', post ? format( strings.removePost, title ) : strings.removeHidden );
+			// The Enter that picked the post may still be held down: its repeats
+			// land here, and must not remove the post again.
+			remove.addEventListener( 'keydown', ( event ) => {
+				if ( event.key === 'Enter' && event.repeat ) {
+					event.preventDefault();
+				}
+			} );
 			remove.addEventListener( 'click', () => this.removePost( index ) );
 			chosen.append( element( 'span', { className: 'dotnote-editor__post-title', textContent: post ? title : strings.hiddenPost } ) );
 			if ( post ) {

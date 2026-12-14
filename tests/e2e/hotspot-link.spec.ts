@@ -96,6 +96,25 @@ function linkControls( row: Locator ): Record< 'type' | 'address' | 'text' | 'se
 	};
 }
 
+/**
+ * Notes what a field's live region announces from now on.
+ *
+ * @param field Hotspot Field.
+ * @return Gives the announcements so far.
+ */
+async function listen( field: Locator ): Promise< () => Promise< string[] > > {
+	await field.locator( '[role="status"][aria-live]' ).evaluate( ( node ) => {
+		const heard: string[] = ( ( window as any ).heard = [] );
+		new MutationObserver( () => {
+			// A screen reader hears only a text that changed.
+			if ( heard.at( -1 ) !== node.textContent ) {
+				heard.push( node.textContent ?? '' );
+			}
+		} ).observe( node, { childList: true, characterData: true, subtree: true } );
+	} );
+	return () => field.page().evaluate( () => ( window as any ).heard.filter( Boolean ) );
+}
+
 test.beforeAll( () => {
 	wpEval( `
 		$result = acf_import_field_group( array(
@@ -437,17 +456,7 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 			route.fulfill( { json: [ { id: zebra.post, title: `Found for ${ searchParams( route.request().url() ).get( 'search' ) }`, subtype: 'post' } ] } )
 		);
 
-		const status = field.locator( '[role="status"][aria-live]' );
-		await status.evaluate( ( node ) => {
-			const heard: string[] = ( ( window as any ).heard = [] );
-			new MutationObserver( () => {
-				// A screen reader hears only a text that changed.
-				if ( heard.at( -1 ) !== node.textContent ) {
-					heard.push( node.textContent ?? '' );
-				}
-			} ).observe( node, { childList: true, characterData: true, subtree: true } );
-		} );
-		const announced = () => page.evaluate( () => ( window as any ).heard.filter( Boolean ) );
+		const announced = await listen( field );
 
 		await search.fill( 'one' );
 		await expect( results ).toHaveText( [ 'Found for one Post' ] );
@@ -455,6 +464,104 @@ test.describe( 'A Hotspot’s Link in the editor', () => {
 		await search.fill( 'two' );
 		await expect( results ).toHaveText( [ 'Found for two Post' ] );
 		await expect.poll( announced ).toEqual( [ 'Posts found: 1.', 'Posts found: 1.' ] );
+	} );
+
+	test( 'no number of results is announced once the list is closed, or while a newer search is pending', async ( { page } ) => {
+		const postId = createPost( [ { x: 20, y: 20, label: 'Lamp' } ] );
+		const field = await openField( page, postId );
+		const { type, search, results } = linkControls( field.getByRole( 'listitem' ).first() );
+		await type.selectOption( 'Post' );
+
+		// As many posts as the text has letters; "slow" waits.
+		let answerSlow = (): void => {};
+		const slowAnswered = new Promise< void >( ( resolve ) => ( answerSlow = resolve ) );
+		await page.route( ( url ) => isPostSearch( url.href ), async ( route ) => {
+			const text = searchParams( route.request().url() ).get( 'search' )!;
+			if ( text === 'slow' ) {
+				await slowAnswered;
+			}
+			return route.fulfill( { json: [ ...text ].map( ( letter ) => ( { id: zebra.post, title: letter, subtype: 'post' } ) ) } );
+		} );
+		const announced = await listen( field );
+
+		// Does something as soon as the next results show, from within the
+		// page: the announcement waits less than a round trip may take.
+		const onResults = ( action: 'escape' | 'type' ) =>
+			search.evaluate( ( node, what ) => {
+				const input = node as HTMLInputElement;
+				const observer = new MutationObserver( () => {
+					if ( input.getAttribute( 'aria-expanded' ) !== 'true' ) {
+						return;
+					}
+					observer.disconnect();
+					if ( what === 'escape' ) {
+						input.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true, cancelable: true } ) );
+					} else {
+						input.value = 'slow';
+						input.dispatchEvent( new InputEvent( 'input', { bubbles: true } ) );
+					}
+					input.dataset.acted = what;
+				} );
+				observer.observe( input, { attributes: true, attributeFilter: [ 'aria-expanded' ] } );
+			}, action );
+
+		await onResults( 'escape' );
+		await search.fill( 'ab' );
+		await expect( search ).toHaveAttribute( 'data-acted', 'escape' );
+		await expect( results ).toHaveCount( 0 );
+		// Longer than an announcement waits.
+		await page.waitForTimeout( 800 );
+		expect( await announced() ).toEqual( [] );
+
+		const slowRequest = page.waitForRequest( ( request ) => isPostSearch( request.url() ) && searchParams( request.url() ).get( 'search' ) === 'slow' );
+		await onResults( 'type' );
+		await search.fill( 'abc' );
+		await expect( search ).toHaveAttribute( 'data-acted', 'type' );
+		await slowRequest;
+		await page.waitForTimeout( 800 );
+		expect( await announced() ).toEqual( [] );
+
+		// The newer search is announced, and so is the same number again.
+		answerSlow();
+		await expect.poll( announced ).toEqual( [ 'Posts found: 4.' ] );
+		await search.fill( 'desk' );
+		await expect.poll( announced ).toEqual( [ 'Posts found: 4.', 'Posts found: 4.' ] );
+	} );
+
+	test( 'picking a post with Enter held down keeps it; Enter and Space, pressed once, remove it', async ( { page } ) => {
+		const postId = createPost( [ { x: 20, y: 20, label: '' } ] );
+		const field = await openField( page, postId );
+		const { type, search, results, chosen, remove } = linkControls( field.getByRole( 'listitem' ).first() );
+		await type.selectOption( 'Post' );
+
+		for ( const key of [ 'Enter', 'Space' ] ) {
+			await search.fill( `Zebra chair ${ suffix }` );
+			await expect( results.first() ).toBeVisible();
+			await page.keyboard.press( 'ArrowDown' );
+			// Down again without going up is a repeated key down.
+			await page.keyboard.down( 'Enter' );
+			await expect( remove ).toBeFocused();
+			await page.keyboard.down( 'Enter' );
+			await page.keyboard.down( 'Enter' );
+			await page.keyboard.up( 'Enter' );
+			await expect( chosen ).toContainText( `Zebra chair ${ suffix } Post` );
+			await expect( remove ).toBeFocused();
+
+			await page.keyboard.press( key );
+			await expect( chosen ).toHaveCount( 0 );
+			await expect( search ).toBeFocused();
+			await expect( search ).toHaveValue( '' );
+		}
+
+		await search.fill( `Zebra chair ${ suffix }` );
+		await expect( results.first() ).toBeVisible();
+		await page.keyboard.press( 'ArrowDown' );
+		await page.keyboard.down( 'Enter' );
+		await expect( remove ).toBeFocused();
+		await page.keyboard.down( 'Enter' );
+		await page.keyboard.up( 'Enter' );
+		await save( page );
+		expect( savedLinks( postId ) ).toEqual( [ postLink( zebra.post ) ] );
 	} );
 
 	test( 'a saved Link to a post that can no longer be linked says so, and is gone once saved', async ( { page } ) => {

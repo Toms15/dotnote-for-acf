@@ -41,12 +41,19 @@ final class Linked_Post {
 
 	/**
 	 * Loads posts, with the terms permalinks may need, in as many queries as
-	 * one takes. To call before looking at each of several posts.
+	 * one takes. To call before looking at each of several posts. A deleted
+	 * post still costs a query each time it is looked at, as WordPress does
+	 * not remember that it is missing: so terms are only for posts that were
+	 * found, as loading them looks at each post.
 	 *
 	 * @param int[] $post_ids Post IDs.
 	 */
 	public static function prime( array $post_ids ): void {
-		_prime_post_caches( array_unique( $post_ids ), true, false );
+		$post_ids = array_unique( $post_ids );
+		_prime_post_caches( $post_ids, false, false );
+
+		$found = array_filter( $post_ids, static fn ( int $post_id ): bool => false !== wp_cache_get( $post_id, 'posts' ) );
+		_prime_post_caches( $found, true, false );
 	}
 
 	/**
@@ -87,14 +94,20 @@ final class Linked_Post {
 	 * @param int $post_id Post ID.
 	 */
 	public static function is_visible_to_user( int $post_id ): bool {
-		if ( is_post_publicly_viewable( $post_id ) ) {
+		// Looked up once: each look at a deleted post is a query.
+		$post = get_post( $post_id );
+		if ( null === $post ) {
+			return false;
+		}
+
+		if ( is_post_publicly_viewable( $post ) ) {
 			return true;
 		}
 
 		// WordPress cannot tell who may read a post whose type or status is
 		// not registered.
-		return post_type_exists( (string) get_post_type( $post_id ) )
-			&& null !== get_post_status_object( (string) get_post_status( $post_id ) )
+		return post_type_exists( $post->post_type )
+			&& null !== get_post_status_object( (string) get_post_status( $post ) )
 			&& current_user_can( 'read_post', $post_id );
 	}
 

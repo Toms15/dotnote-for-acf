@@ -77,13 +77,13 @@ Runs from before this cleanup existed, or killed halfway, may have left files be
 npx wp-env run tests-cli find wp-content/uploads -type f -name 'hotspot-photo*.jpg'
 ```
 
-then delete them by adding `-delete`:
+This matches every file whose name starts with `hotspot-photo` and ends in `.jpg`, whoever uploaded it, so check that the list holds only copies of the test image and their generated sizes. Then delete them by adding `-delete`:
 
 ```sh
 npx wp-env run tests-cli find wp-content/uploads -type f -name 'hotspot-photo*.jpg' -delete
 ```
 
-`tests-cli` is the tests site (port 8889); `cli` would be the development site, with its own uploads. Only copies of the test image and their generated sizes match, and nothing else in the environment changes.
+`tests-cli` is the tests site (port 8889); `cli` would be the development site, with its own uploads. Nothing but the listed files changes.
 
 ## Release files
 
