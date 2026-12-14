@@ -487,6 +487,7 @@
 
 			this.list.addEventListener( 'input', ( event ) => this.onListInput( event ) );
 			this.list.addEventListener( 'focusin', ( event ) => this.onRowActivate( event ) );
+			this.list.addEventListener( 'keydown', ( event ) => this.onListKeyDown( event ) );
 			this.list.addEventListener( 'click', ( event ) => this.onListClick( event ) );
 
 			this.linked = this.findLinkedField( control.dataset.linkedImageField || '' );
@@ -875,6 +876,19 @@
 		},
 
 		/**
+		 * Makes the buttons in the rows act once per press of Enter. What they
+		 * do, and picking a Linked Post, can move focus to another button,
+		 * where the repeats of an Enter still held down would act again.
+		 *
+		 * @param {KeyboardEvent} event Key press.
+		 */
+		onListKeyDown( event ) {
+			if ( event.key === 'Enter' && event.repeat && event.target.closest( 'button' ) ) {
+				event.preventDefault();
+			}
+		},
+
+		/**
 		 * Selects the clicked row and runs its Remove, Up and Down buttons.
 		 *
 		 * @param {MouseEvent} event Click.
@@ -1138,13 +1152,6 @@
 			chosen.setAttribute( 'role', 'group' );
 			chosen.setAttribute( 'aria-labelledby', id );
 			remove.setAttribute( 'aria-label', post ? format( strings.removePost, title ) : strings.removeHidden );
-			// The Enter that picked the post may still be held down: its repeats
-			// land here, and must not remove the post again.
-			remove.addEventListener( 'keydown', ( event ) => {
-				if ( event.key === 'Enter' && event.repeat ) {
-					event.preventDefault();
-				}
-			} );
 			remove.addEventListener( 'click', () => this.removePost( index ) );
 			chosen.append( element( 'span', { className: 'dotnote-editor__post-title', textContent: post ? title : strings.hiddenPost } ) );
 			if ( post ) {
