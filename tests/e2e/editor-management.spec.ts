@@ -328,6 +328,70 @@ test.describe( 'Managing Hotspots in the editor', () => {
 		await expect.poll( () => rowLabels( rows ) ).toEqual( [ 'A', 'C', 'B' ] );
 	} );
 
+	test( 'holding a key on Remove removes one Hotspot, and each new press one more', async ( { page: testPage } ) => {
+		await start( testPage, [
+			{ x: 20, y: 20, label: 'A' },
+			{ x: 40, y: 40, label: 'B' },
+			{ x: 60, y: 60, label: 'C' },
+			{ x: 80, y: 80, label: 'D' },
+		] );
+
+		const remove = ( name: string ) => field.getByRole( 'button', { name: `Remove ${ name }`, exact: true } );
+
+		await remove( 'Hotspot 2: B' ).focus();
+		await page.keyboard.down( 'Enter' );
+		await expect( remove( 'Hotspot 2: C' ) ).toBeFocused();
+		// Down again without going up is a repeated key down.
+		await page.keyboard.down( 'Enter' );
+		await page.keyboard.down( 'Enter' );
+		await page.keyboard.up( 'Enter' );
+		await expect.poll( () => rowLabels( rows ) ).toEqual( [ 'A', 'C', 'D' ] );
+		await expect( remove( 'Hotspot 2: C' ) ).toBeFocused();
+
+		await save( page );
+		expect( savedHotspots().map( ( { label } ) => label ) ).toEqual( [ 'A', 'C', 'D' ] );
+
+		await remove( 'Hotspot 2: C' ).focus();
+		await page.keyboard.press( 'Enter' );
+		await expect.poll( () => rowLabels( rows ) ).toEqual( [ 'A', 'D' ] );
+		await expect( remove( 'Hotspot 2: D' ) ).toBeFocused();
+
+		// Space acts when it is released, so once however long it is held.
+		await page.keyboard.down( 'Space' );
+		await page.keyboard.down( 'Space' );
+		await page.keyboard.up( 'Space' );
+		await expect.poll( () => rowLabels( rows ) ).toEqual( [ 'A' ] );
+		await expect( remove( 'Hotspot 1: A' ) ).toBeFocused();
+
+		await page.keyboard.press( 'Space' );
+		await expect( rows ).toHaveCount( 0 );
+		await expect( field.getByText( 'Click the image to add a Hotspot.', { exact: false } ) ).toBeFocused();
+	} );
+
+	test( 'holding Enter on Up or Down moves the Hotspot one place, and not back', async ( { page: testPage } ) => {
+		await start( testPage, [
+			{ x: 20, y: 20, label: 'A' },
+			{ x: 50, y: 50, label: 'B' },
+			{ x: 80, y: 80, label: 'C' },
+		] );
+
+		const move = ( name: string, direction: string ) => field.getByRole( 'button', { name: `Move ${ name } ${ direction }`, exact: true } );
+
+		// At either end of the list, focus moves to the opposite button.
+		for ( const { from, focused, order } of [
+			{ from: move( 'Hotspot 2: B', 'up' ), focused: move( 'Hotspot 1: B', 'down' ), order: [ 'B', 'A', 'C' ] },
+			{ from: move( 'Hotspot 2: A', 'down' ), focused: move( 'Hotspot 3: A', 'up' ), order: [ 'B', 'C', 'A' ] },
+		] ) {
+			await from.focus();
+			await page.keyboard.down( 'Enter' );
+			await expect( focused ).toBeFocused();
+			await page.keyboard.down( 'Enter' );
+			await page.keyboard.up( 'Enter' );
+			await expect.poll( () => rowLabels( rows ) ).toEqual( order );
+			await expect( focused ).toBeFocused();
+		}
+	} );
+
 	test( 'a Label and a Description with a literal &quot; survive reopening and saving, with every Hotspot', async ( { page: testPage } ) => {
 		const texts = { label: 'Write &quot; for "', description: 'Or &#34;&#x5c;&#10; for &quot;,&quot;x&quot;:&quot;1' };
 		await start( testPage, [
