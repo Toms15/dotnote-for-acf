@@ -208,6 +208,76 @@ test.describe( 'The Linked Post’s featured image in the Popover', () => {
 		expect( await page.evaluate( () => ( window as any ).openedLinks ) ).toEqual( [ link ] );
 	} );
 
+	test( 'an image that is already there, after a reload or on coming back to the page, shows no tint', async ( { page } ) => {
+		await openPage( page, 'image_on' );
+		const { button, popover } = hotspot( page, 'Lamp' );
+		const image = popover.locator( 'img' );
+		const openLoaded = async ( when: string ) => {
+			await button.click();
+			await expect( popover ).toBeVisible();
+			await expect.poll( () => image.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ), when ).toBe( true );
+			await page.evaluate( () => new Promise( ( resolve ) => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
+			expect( await tint( image ), when ).toBeNull();
+		};
+
+		await openLoaded( 'first visit' );
+		const url = page.url();
+
+		await page.reload();
+		await openLoaded( 'reload' );
+
+		await popover.getByRole( 'link' ).click();
+		await expect( page ).not.toHaveURL( url );
+		await page.goBack();
+		await expect( page ).toHaveURL( url );
+		await openLoaded( 'back to the page' );
+	} );
+
+	test( 'without JavaScript the Popover’s image shows no tint', async ( { browser } ) => {
+		const context = await browser.newContext( { javaScriptEnabled: false } );
+		const page = await context.newPage();
+		try {
+			await openPage( page, 'image_on' );
+			const { button, popover } = hotspot( page, 'Lamp' );
+			await button.click();
+			await expect( popover ).toBeVisible();
+			const image = popover.locator( 'img' );
+			await expect.poll( () => image.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
+			expect( await tint( image ) ).toBeNull();
+		} finally {
+			await context.close();
+		}
+	} );
+
+	test( 'an image that fails to load loses its tint', async ( { page } ) => {
+		const rugFile = fileOf( images.rug );
+		let release = () => {};
+		const held = new Promise< void >( ( resolve ) => ( release = resolve ) );
+		await page.route( rugFile, async ( route ) => {
+			await held;
+			await route.abort();
+		} );
+
+		await openPage( page, 'image_on' );
+		const { button, popover } = hotspot( page, 'Rug' );
+		const image = popover.locator( 'img' );
+
+		// Closed before it has loaded: the tint is still there when it opens
+		// again, and goes when the image fails.
+		await button.click();
+		await expect( popover ).toBeVisible();
+		expect( await tint( image ), 'loading' ).not.toBeNull();
+		await page.keyboard.press( 'Escape' );
+		await expect( popover ).toBeHidden();
+		await button.click();
+		await expect( popover ).toBeVisible();
+		expect( await tint( image ), 'opened again, still loading' ).not.toBeNull();
+
+		release();
+		await expect.poll( () => image.evaluate( ( img: HTMLImageElement ) => img.complete ) ).toBe( true );
+		await expect.poll( () => tint( image ), 'failed' ).toBeNull();
+	} );
+
 	test( 'an image without alternative text is left to the Label that follows it', async ( { page } ) => {
 		await openPage( page, 'image_on' );
 		const { button, popover } = hotspot( page, 'Rug' );

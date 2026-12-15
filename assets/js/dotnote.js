@@ -10,7 +10,8 @@
  * - places the open Popover next to its button, inside the viewport while
  *   the button is in view, and keeps it with the button when it scrolls out
  *   or its featured image loads;
- * - removes the tint behind a featured image once it has loaded;
+ * - tints the box of a featured image that is still loading when its
+ *   Popover opens, until it has loaded or failed;
  * - links every button to its own Popover, as a fallback for markup echoed
  *   twice (for example from a cache), whose Popover IDs would repeat.
  */
@@ -19,6 +20,8 @@
 
 	var BUTTON = '.dotnote__hotspot';
 	var POPOVER = '.dotnote__popover';
+	var IMAGE = '.dotnote__popover-image';
+	var LOADING = 'dotnote__popover-image--loading';
 
 	/** Space between the button and its Popover, and the viewport edges, in px. */
 	var GAP = 8;
@@ -181,6 +184,15 @@
 				return;
 			}
 
+			// An image that is already there (from the cache, say) gets no
+			// tint. One that is not fires `load` or `error` later, which
+			// removes it; one closed before that keeps it until then.
+			popover.querySelectorAll( IMAGE ).forEach( function ( image ) {
+				if ( ! image.complete ) {
+					image.classList.add( LOADING );
+				}
+			} );
+
 			// The Popover is shown right after this event: place it before
 			// it is painted.
 			requestAnimationFrame( function () {
@@ -223,11 +235,11 @@
 	// image's height limit, before and after it loads, and the image is
 	// fitted into it. `load` and `error` do not bubble.
 	function settled( event ) {
-		if ( ! ( event.target instanceof HTMLImageElement ) || ! event.target.matches( '.dotnote__popover-image' ) ) {
+		if ( ! ( event.target instanceof HTMLImageElement ) || ! event.target.matches( IMAGE ) ) {
 			return;
 		}
 
-		event.target.classList.add( 'dotnote__popover-image--settled' );
+		event.target.classList.remove( LOADING );
 		if ( open && open.contains( event.target ) ) {
 			place( open );
 		}
