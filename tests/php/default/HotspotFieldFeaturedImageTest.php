@@ -270,7 +270,7 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	 */
 	public function test_no_image_and_no_placeholder_without_one_to_show(): void {
 		$links   = array(
-			'a URL Link'                   => array(
+			'a URL Link'                      => array(
 				'type' => 'url',
 				'url'  => 'https://example.org/chairs',
 				'text' => 'Chairs',
@@ -324,10 +324,10 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	 */
 	public static function provide_hidden_linked_posts(): array {
 		return array(
-			'draft'                  => array( 'draft' ),
-			'private'                => array( 'private' ),
-			'trashed'                => array( 'trash' ),
-			'deleted'                => array( 'deleted' ),
+			'draft'                 => array( 'draft' ),
+			'private'               => array( 'private' ),
+			'trashed'               => array( 'trash' ),
+			'deleted'               => array( 'deleted' ),
 			'of a type not allowed' => array( 'publish' ),
 		);
 	}
@@ -344,15 +344,15 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	 * @param bool   $shown Whether visitors see it.
 	 */
 	public function test_only_featured_images_visitors_may_see_are_shown( string $image, bool $shown ): void {
-		$args = array(
-			'private image'             => array( 'post_status' => 'private' ),
-			'trashed image'             => array( 'post_status' => 'trash' ),
-			'not an image'              => array(
+		$args      = array(
+			'private image'                => array( 'post_status' => 'private' ),
+			'trashed image'                => array( 'post_status' => 'trash' ),
+			'not an image'                 => array(
 				'file'           => 'manual.pdf',
 				'post_mime_type' => 'application/pdf',
 			),
-			'uploaded to a draft'       => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'draft' ) ) ),
-			'uploaded to a private post' => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'private' ) ) ),
+			'uploaded to a draft'          => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'draft' ) ) ),
+			'uploaded to a private post'   => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'private' ) ) ),
 			'uploaded to a published post' => array( 'post_parent' => self::factory()->post->create() ),
 		);
 		$image_id  = 'deleted image' === $image ? PHP_INT_MAX : $this->image_copy( $args[ $image ] ?? array() );
@@ -405,7 +405,7 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * dotnote_render_hotspots() given what get_field() returns shows the same
+	 * Given what get_field() returns, dotnote_render_hotspots() shows the same
 	 * image as dotnote_render() and the shortcode. It shows the Linked Post's
 	 * featured image as it is now, never the one an ID it is given names, and
 	 * none for a value as stored, which says nothing of the setting.
@@ -547,7 +547,10 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 			}
 			$post_id = $this->create_post( $links );
 
-			foreach ( array( 'off' => false, 'on' => true ) as $setting => $on ) {
+			foreach ( array(
+				'off' => false,
+				'on'  => true,
+			) as $setting => $on ) {
 				$this->show_featured_images( $on );
 				acf_get_store( 'values' )->reset();
 				wp_cache_flush();
