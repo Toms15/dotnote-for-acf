@@ -258,6 +258,41 @@ test.describe( 'Hotspot Field in ACF blocks', () => {
 				await linkPostInBlock( page, name );
 			} );
 
+			test( 'with "Post types" chosen, the search finds only those, and a Link to another type shows no link', async ( { page } ) => {
+				const title = `Okapi ${ suffix } v${ version }`;
+				const create = ( type: string ) => Number( wp( 'post', 'create', `--post_type=${ type }`, '--post_status=publish', `--post_title=${ title }`, '--porcelain' ) );
+				const targets = { page: create( 'page' ), post: create( 'post' ) };
+				posts.push( targets.page, targets.post );
+				const postId = createPost( [
+					{ name, image: images.block, hotspots: [ { x: 30, y: 40, label: 'Lamp', link: { type: 'post', post_id: targets.post, text: '' } }, { x: 60, y: 60, label: 'Chair' } ] },
+				] );
+				const fieldKey = `field_${ name.replace( 'acf/', '' ).replace( /-/g, '_' ) }_hotspots`;
+
+				wpEval( `$result = update_option( 'dotnote_tests_post_types', array( '${ fieldKey }' => array( 'page' ) ) );` );
+				try {
+					await openBlockEditor( page, postId );
+					const rows = ( await selectBlock( page, 0 ) ).getByRole( 'listitem' );
+					await expect( rows.nth( 0 ).getByRole( 'group', { name: 'Post' } ) ).toContainText( /does not allow links to this type of post/ );
+					await expect( blockPreview( page, 0 ).locator( '.dotnote__popover' ) ).toHaveCount( 2 );
+					await expect( blockPreview( page, 0 ).locator( '.dotnote__popover a' ) ).toHaveCount( 0 );
+
+					await rows.nth( 1 ).getByLabel( 'Link', { exact: true } ).selectOption( 'Post' );
+					await rows.nth( 1 ).getByRole( 'combobox', { name: 'Search posts' } ).fill( title );
+					const results = rows.nth( 1 ).locator( '[role="option"]' );
+					await expect( results ).toHaveText( [ `${ title } Page` ] );
+					await results.click();
+					const links = blockPreview( page, 0 ).locator( '.dotnote__popover a' );
+					await expect( links ).toHaveCount( 1 );
+					await expect( links ).toHaveAttribute( 'href', wpEval< string >( `$result = get_permalink( ${ targets.page } );` ) );
+
+					// The block keeps the Link that is not allowed.
+					await saveBlocks( page );
+					expect( wpEval< string >( `$result = get_post( ${ postId } )->post_content;` ) ).toMatch( new RegExp( `post_id(\\\\|u0022|")+:${ targets.post }\\b` ) );
+				} finally {
+					wpEval( `$result = delete_option( 'dotnote_tests_post_types' );` );
+				}
+			} );
+
 			test( 'the text an editor pastes or types last is in the preview and is saved', async ( { page } ) => {
 				const postId = createPost( [ { name, image: images.block, hotspots: [ { x: 30, y: 40, label: 'Lamp' } ] } ] );
 				const row = async () => ( await selectBlock( page, 0 ) ).getByRole( 'listitem' );

@@ -29,6 +29,7 @@ class Hotspot_Field extends \acf_field {
 		$this->category = 'content';
 		$this->defaults = array(
 			'linked_image_field' => '',
+			'post_types'         => array(),
 		);
 	}
 
@@ -47,6 +48,48 @@ class Hotspot_Field extends \acf_field {
 				'name'         => 'linked_image_field',
 			)
 		);
+
+		acf_render_field_setting(
+			$field,
+			array(
+				'label'        => __( 'Post types', 'dotnote-for-acf' ),
+				'instructions' => __( 'The kinds of posts a Hotspot can link to. Leave empty to allow every post type in the list.', 'dotnote-for-acf' ),
+				'type'         => 'select',
+				'name'         => 'post_types',
+				'choices'      => self::post_type_choices( $field['post_types'] ?? array() ),
+				'multiple'     => 1,
+				'ui'           => 1,
+				'allow_null'   => 1,
+				'placeholder'  => __( 'All post types', 'dotnote-for-acf' ),
+			)
+		);
+	}
+
+	/**
+	 * What the "Post types" setting offers: the post types that can be linked
+	 * and, marked as such, those already chosen that cannot be linked now.
+	 * Without the latter, saving the field group while the plugin registering
+	 * a type is off would drop that type, and an emptied setting allows all.
+	 *
+	 * @param mixed $setting The setting's current value.
+	 * @return array<string, string> Labels, by post type.
+	 */
+	private static function post_type_choices( $setting ): array {
+		$choices = Linked_Post::post_types();
+		$uses    = array_count_values( $choices );
+
+		foreach ( $choices as $name => $label ) {
+			if ( $uses[ $label ] > 1 ) {
+				$choices[ $name ] = "{$label} ({$name})";
+			}
+		}
+
+		foreach ( Linked_Post::chosen_types( $setting ) as $name ) {
+			/* translators: %s: name of a post type, such as "product". */
+			$choices[ $name ] ??= sprintf( __( '%s (not available)', 'dotnote-for-acf' ), $name );
+		}
+
+		return $choices;
 	}
 
 	/**
@@ -54,7 +97,7 @@ class Hotspot_Field extends \acf_field {
 	 * markers and the list of Hotspots inside it and keeps the hidden input,
 	 * which holds the list as JSON, up to date. The value only has the IDs of
 	 * Linked Posts: the container also carries the title and type of those the
-	 * user can see.
+	 * user can see, and the names of the post types the field allows.
 	 *
 	 * @param array $field The field being rendered.
 	 */
@@ -62,13 +105,14 @@ class Hotspot_Field extends \acf_field {
 		$hotspots = Hotspot_Value::normalize( $field['value'] ?? array() );
 
 		printf(
-			'<div class="dotnote-editor" data-linked-image-field="%1$s" data-linked-posts="%5$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
+			'<div class="dotnote-editor" data-linked-image-field="%1$s" data-linked-posts="%5$s" data-post-types="%6$s"><input type="hidden" class="dotnote-editor__value" name="%2$s" value="%3$s" /><p class="dotnote-editor__instructions">%4$s</p><p class="dotnote-editor__message" role="status"></p><div class="dotnote-editor__canvas" hidden></div><ol class="dotnote-editor__list"></ol></div>',
 			esc_attr( $field['linked_image_field'] ?? '' ),
 			esc_attr( $field['name'] ),
 			esc_attr( Hotspot_Value::to_attribute_json( $hotspots ) ),
 			esc_html__( 'Click the image to add a Hotspot. Drag a marker to move it, or select it and use the arrow keys (hold Shift for larger steps).', 'dotnote-for-acf' ),
 			// Encoded, as esc_attr() would leave a title's own "&quot;" as it is.
-			esc_attr( (string) wp_json_encode( (object) self::linked_posts( $hotspots ), JSON_HEX_AMP | JSON_HEX_QUOT ) )
+			esc_attr( (string) wp_json_encode( (object) self::linked_posts( $hotspots ), JSON_HEX_AMP | JSON_HEX_QUOT ) ),
+			esc_attr( (string) wp_json_encode( Linked_Post::allowed_types( $field['post_types'] ?? array() ) ) )
 		);
 	}
 
@@ -76,7 +120,7 @@ class Hotspot_Field extends \acf_field {
 	 * What the editor shows of the Linked Posts the current user can see.
 	 *
 	 * @param array $hotspots Normalized Hotspots.
-	 * @return array<int, array{title: string, type: string, linkable: bool}> By post ID.
+	 * @return array<int, array{title: string, type: string, post_type: string, linkable: bool}> By post ID.
 	 */
 	private static function linked_posts( array $hotspots ): array {
 		$posts    = array();
@@ -128,11 +172,13 @@ class Hotspot_Field extends \acf_field {
 				'searching'    => __( 'Searching…', 'dotnote-for-acf' ),
 				'searchFailed' => __( 'The search failed. Please try again.', 'dotnote-for-acf' ),
 				'noPosts'      => __( 'No posts found.', 'dotnote-for-acf' ),
+				'noPostTypes'  => __( 'This field allows no post type that is available. Ask the site builder to check its “Post types” setting.', 'dotnote-for-acf' ),
 				/* translators: %s: number of posts in the list of search results. */
 				'postsFound'   => __( 'Posts found: %s.', 'dotnote-for-acf' ),
 				'noTitle'      => __( '(no title)', 'dotnote-for-acf' ),
 				'hiddenPost'   => __( 'This post was deleted, or you are not allowed to see it.', 'dotnote-for-acf' ),
 				'unlinkable'   => __( 'This post can no longer be linked: visitors see no link, and the next save removes it.', 'dotnote-for-acf' ),
+				'notAllowed'   => __( 'This field does not allow links to this type of post: visitors see no link.', 'dotnote-for-acf' ),
 				/* translators: %s: title of the Linked Post. */
 				'postChosen'   => __( '%s chosen.', 'dotnote-for-acf' ),
 				/* translators: %s: title of the Linked Post. */
@@ -285,7 +331,8 @@ class Hotspot_Field extends \acf_field {
 	/**
 	 * Returns the stored value as the canonical list of Hotspots, with Links
 	 * resolved: a Linked Post has its current permalink, and is no Link when
-	 * visitors cannot see it.
+	 * visitors cannot see it or the field's "Post types" setting does not
+	 * allow its type.
 	 *
 	 * @param mixed      $value   Stored value.
 	 * @param int|string $post_id Post ID.
@@ -293,7 +340,7 @@ class Hotspot_Field extends \acf_field {
 	 * @return array The canonical list of Hotspots; empty when there are none.
 	 */
 	public function format_value( $value, $post_id, $field ): array {
-		return Hotspot_Value::resolve( $value );
+		return Hotspot_Value::resolve( $value, Linked_Post::allowed_types( $field['post_types'] ?? array() ) );
 	}
 
 	/**

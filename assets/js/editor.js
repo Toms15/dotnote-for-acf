@@ -42,10 +42,12 @@
 			searching: 'Searching…',
 			searchFailed: 'The search failed. Please try again.',
 			noPosts: 'No posts found.',
+			noPostTypes: 'This field allows no post type that is available. Ask the site builder to check its “Post types” setting.',
 			postsFound: 'Posts found: %s.',
 			noTitle: '(no title)',
 			hiddenPost: 'This post was deleted, or you are not allowed to see it.',
 			unlinkable: 'This post can no longer be linked: visitors see no link, and the next save removes it.',
+			notAllowed: 'This field does not allow links to this type of post: visitors see no link.',
 			postChosen: '%s chosen.',
 			removePost: 'Remove the Link to %s',
 			removeHidden: 'Remove the Link to this post',
@@ -77,9 +79,11 @@
 	const editors = new Set();
 
 	/**
-	 * Title and type label of the posts the editors on the page have shown, and
-	 * whether they can be linked, by ID. Shared and kept for as long as the page is open, as an ACF block may
-	 * show its fields again from markup older than the Link.
+	 * Title, type label and type name of the posts the editors on the page have
+	 * shown, and whether they can be linked in any field, by ID. Shared and kept
+	 * for as long as the page is open, as an ACF block may show its fields again
+	 * from markup older than the Link. Whether a field allows a post's type is
+	 * up to each field.
 	 */
 	const knownPosts = new Map();
 
@@ -164,7 +168,7 @@
 	/**
 	 * Remembers the posts the server describes for a field's saved Links.
 	 *
-	 * @param {string} json Title, type and whether it can be linked, by post ID, as JSON.
+	 * @param {string} json Title, type label and name, and whether it can be linked, by post ID, as JSON.
 	 */
 	function rememberPosts( json ) {
 		Object.entries( JSON.parse( json || '{}' ) ).forEach( ( [ id, post ] ) => knownPosts.set( Number( id ), post ) );
@@ -250,14 +254,19 @@
 	/**
 	 * Finds published posts for a text, best matches first.
 	 *
-	 * @param {string} text Text to search.
-	 * @return {Promise<Array<{id: number, title: string, type: string}>>} Posts.
+	 * @param {string}        text      Text to search.
+	 * @param {Array<string>} postTypes Names of the post types to search.
+	 * @return {Promise<Array<{id: number, title: string, type: string, postType: string}>>} Posts.
 	 */
-	async function findPosts( text ) {
+	async function findPosts( text, postTypes ) {
+		// WordPress searches every type when the request names none.
+		if ( ! postTypes.length ) {
+			return [];
+		}
 		const query = new URLSearchParams( { search: text, type: 'post', per_page: String( SEARCH_LIMIT ), _fields: 'id,title,subtype' } );
-		Object.keys( strings.postTypes ).forEach( ( name ) => query.append( 'subtype[]', name ) );
+		postTypes.forEach( ( name ) => query.append( 'subtype[]', name ) );
 		const posts = await window.wp.apiFetch( { path: `/wp/v2/search?${ query }` } );
-		return posts.map( ( { id, title, subtype } ) => ( { id, title: plainText( title ), type: strings.postTypes[ subtype ] ?? subtype } ) );
+		return posts.map( ( { id, title, subtype } ) => ( { id, title: plainText( title ), type: strings.postTypes[ subtype ] ?? subtype, postType: subtype } ) );
 	}
 
 	/**
@@ -266,13 +275,14 @@
 	 * the arrow keys move through the results, Enter picks one and Escape
 	 * closes the list.
 	 *
-	 * @param {string}   id       Prefix for the elements' IDs.
-	 * @param {Function} onPick   Receives the picked post.
-	 * @param {Function} announce Puts a message in a live region; returns a
-	 *                            function that cancels it while it waits.
+	 * @param {string}        id        Prefix for the elements' IDs.
+	 * @param {Array<string>} postTypes Names of the post types to search.
+	 * @param {Function}      onPick    Receives the picked post.
+	 * @param {Function}      announce  Puts a message in a live region; returns
+	 *                                  a function that cancels it while it waits.
 	 * @return {Array<HTMLElement>} The elements, in order.
 	 */
-	function createPostSearch( id, onPick, announce ) {
+	function createPostSearch( id, postTypes, onPick, announce ) {
 		const input = element( 'input', { type: 'text', id: `${ id }-search`, className: 'dotnote-editor__post-search', autocomplete: 'off' } );
 		const help = element( 'p', { id: `${ id }-search-help`, className: 'dotnote-editor__link-help', textContent: strings.searchHelp } );
 		const list = element( 'ul', { id: `${ id }-results`, className: 'dotnote-editor__post-results', hidden: true } );
@@ -354,8 +364,9 @@
 			let outcome;
 			say( strings.searching );
 			try {
-				found = await findPosts( text );
-				outcome = found.length ? format( strings.postsFound, String( found.length ) ) : strings.noPosts;
+				found = await findPosts( text, postTypes );
+				const nothing = postTypes.length ? strings.noPosts : strings.noPostTypes;
+				outcome = found.length ? format( strings.postsFound, String( found.length ) ) : nothing;
 			} catch {
 				outcome = strings.searchFailed;
 			}
@@ -446,6 +457,7 @@
 			}
 
 			rememberPosts( control.dataset.linkedPosts );
+			this.postTypes = JSON.parse( control.dataset.postTypes || '[]' );
 			this.hotspots = parseHotspots( this.$input().val() );
 			this.selected = -1;
 			this.drag = null;
@@ -1039,12 +1051,12 @@
 		 * from then on, the Label is the editor's.
 		 *
 		 * @param {number} index Hotspot index.
-		 * @param {Object} post  Post: its ID, title and type.
+		 * @param {Object} post  Post: its ID, title, type label and type name.
 		 */
-		pickPost( index, { id, title, type } ) {
+		pickPost( index, { id, title, type, postType } ) {
 			const hotspot = this.hotspots[ index ];
 			const row = this.rowAt( index );
-			knownPosts.set( id, { title, type, linkable: true } );
+			knownPosts.set( id, { title, type, post_type: postType, linkable: true } );
 			hotspot.link.postId = id;
 			const label = labelText( title );
 			if ( ! hotspot.label.trim() && label ) {
@@ -1128,8 +1140,8 @@
 
 		/**
 		 * Shows the Linked Post of a row's Hotspot with a button to remove it,
-		 * and a notice when it can no longer be linked; or the search to pick
-		 * one.
+		 * and a notice when it can no longer be linked or the field does not
+		 * allow its type; or the search to pick one.
 		 *
 		 * @param {HTMLElement} row List row.
 		 */
@@ -1140,7 +1152,7 @@
 			const id = `dotnote-editor-${ ++uniqueId }-post`;
 
 			if ( ! postId ) {
-				fields.replaceChildren( ...createPostSearch( id, ( post ) => this.pickPost( index, post ), ( message ) => this.announce( message ) ) );
+				fields.replaceChildren( ...createPostSearch( id, this.postTypes, ( post ) => this.pickPost( index, post ), ( message ) => this.announce( message ) ) );
 				return;
 			}
 
@@ -1158,8 +1170,10 @@
 				chosen.append( ' ', element( 'span', { className: 'dotnote-editor__post-type', textContent: post.type } ) );
 			}
 			chosen.append( ' ', remove );
-			if ( post && ! post.linkable ) {
-				const notice = element( 'p', { id: `${ id }-notice`, className: 'dotnote-editor__post-notice', textContent: strings.unlinkable } );
+			// What cannot be linked anywhere is lost with the next save; what only
+			// this field does not allow is kept.
+			if ( post && ! ( post.linkable && this.postTypes.includes( post.post_type ) ) ) {
+				const notice = element( 'p', { id: `${ id }-notice`, className: 'dotnote-editor__post-notice', textContent: post.linkable ? strings.notAllowed : strings.unlinkable } );
 				remove.setAttribute( 'aria-describedby', notice.id );
 				chosen.append( notice );
 			}

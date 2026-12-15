@@ -75,7 +75,9 @@ final class Hotspot_Value {
 
 	/**
 	 * The list of Hotspots to store: without Links to posts that can never be
-	 * linked.
+	 * linked. A Link to a post of a type the field's "Post types" setting does
+	 * not allow stays, as one to a hidden post does: resolve() leaves it out
+	 * for as long as that is so.
 	 *
 	 * @param mixed $raw Raw value, as normalize() takes it.
 	 * @return array Normalized list.
@@ -90,13 +92,17 @@ final class Hotspot_Value {
 	 * looked up, also for Links that were resolved before: the post may have
 	 * changed since.
 	 *
-	 * @param mixed $raw Raw value, as normalize() takes it.
+	 * @param mixed         $raw   Raw value, as normalize() takes it.
+	 * @param string[]|null $types Post types the field allows (see
+	 *                             Linked_Post::allowed_types()): a Link to a
+	 *                             post of another type is none. Null for every
+	 *                             type that can be linked.
 	 * @return array Normalized list, with resolved Links.
 	 */
-	public static function resolve( $raw ): array {
+	public static function resolve( $raw, ?array $types = null ): array {
 		return self::map_post_links(
 			$raw,
-			array( Linked_Post::class, 'url' ),
+			static fn ( int $post_id ): ?string => Linked_Post::url( $post_id, $types ),
 			static fn ( array $link, ?string $url ): ?array => null === $url ? null : array(
 				'type'    => 'post',
 				'url'     => $url,
