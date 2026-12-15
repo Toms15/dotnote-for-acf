@@ -134,6 +134,24 @@ async function box( locator: Locator ): Promise< { x: number; y: number; width: 
 	return { x: round( x ), y: round( y ), width: round( width ), height: round( height ) };
 }
 
+/**
+ * The tint behind an element: whether its background colour is dark or
+ * light, and whether it is faint (at most 20% opaque).
+ *
+ * @param locator Element.
+ * @return Null for no background.
+ */
+async function tint( locator: Locator ): Promise< { shade: 'dark' | 'light'; faint: boolean } | null > {
+	return locator.evaluate( ( element ) => {
+		const canvas = document.createElement( 'canvas' ).getContext( '2d', { willReadFrequently: true } )!;
+		canvas.fillStyle = getComputedStyle( element ).backgroundColor;
+		canvas.fillRect( 0, 0, 1, 1 );
+		const [ red, green, blue, alpha ] = canvas.getImageData( 0, 0, 1, 1 ).data;
+
+		return 0 === alpha ? null : { shade: red + green + blue < 3 * 128 ? 'dark' : 'light', faint: alpha <= 51 };
+	} );
+}
+
 test.describe( 'The Linked Post’s featured image in the Popover', () => {
 	test( 'opens above the Label, Description and link, loads only once the Popover opens, and moves nothing as it loads', async ( { page } ) => {
 		const lampFile = fileOf( images.lamp );
@@ -165,13 +183,20 @@ test.describe( 'The Linked Post’s featured image in the Popover', () => {
 		await expect.poll( () => requested.length ).toBeGreaterThan( 0 );
 		expect( await image.evaluate( ( img: HTMLImageElement ) => img.complete ), 'still loading' ).toBe( false );
 
-		// Its room is kept while it loads: nothing moves once it is there.
+		// Its room is kept while it loads, tinted with the text colour, in a
+		// light Popover and a dark one: nothing moves once it is there, and
+		// the tint goes.
 		const before = { popover: await box( popover ), image: await box( image ) };
 		expect( before.image.height ).toBeGreaterThan( 50 );
+		expect( await tint( image ), 'light Popover' ).toEqual( { shade: 'dark', faint: true } );
+		await popover.evaluate( ( element ) => element.style.setProperty( '--dotnote-popover-color', '#fff' ) );
+		expect( await tint( image ), 'dark Popover' ).toEqual( { shade: 'light', faint: true } );
+		await popover.evaluate( ( element ) => element.style.removeProperty( '--dotnote-popover-color' ) );
 		release();
 		await expect.poll( () => image.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
 		await page.evaluate( () => new Promise( ( resolve ) => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
 		expect( { popover: await box( popover ), image: await box( image ) } ).toEqual( before );
+		expect( await tint( image ), 'loaded' ).toBeNull();
 
 		// Featured image, Label, Description, link.
 		expect( await popover.evaluate( ( element ) => Array.from( element.children, ( child ) => child.tagName ) ) ).toEqual( [ 'IMG', 'P', 'P', 'A' ] );

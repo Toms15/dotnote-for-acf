@@ -118,6 +118,10 @@
  * height attributes give it its shape before it loads, so the Popover does
  * not grow or move then. A tall image is fitted, not cropped, within a
  * height that leaves room for the text on short screens.
+ *
+ * While it loads, its box has a faint tint of the text colour, so it reads
+ * in light and dark Popovers alike. The frontend script removes the tint
+ * once the image has loaded.
  */
 .dotnote__popover-image {
 	display: block;
@@ -126,6 +130,11 @@
 	max-height: var(--dotnote-popover-image-max-height, min(12.5rem, 40vh));
 	margin: 0 0 0.5em;
 	object-fit: contain;
+	background-color: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+.dotnote__popover-image--settled {
+	background-color: transparent;
 }
 
 .dotnote__popover-label,
