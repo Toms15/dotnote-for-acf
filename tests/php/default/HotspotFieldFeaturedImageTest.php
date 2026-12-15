@@ -313,7 +313,9 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 		}
 
 		$this->assertNull( $this->links( $post_id )[0] );
-		$this->assertNoTraceOf( $image_id, $post_id );
+		// dotnote_render_hotspots() has no field, so no "Post types" setting
+		// (#71): given a forged value, it may show a public page and its image.
+		$this->assertNoTraceOf( $image_id, $post_id, 'publish' === $status ? null : $target_id );
 	}
 
 	/**
@@ -333,10 +335,10 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
-	 * A featured image visitors could not see on the site is left out, and
-	 * so is its ID, while the Link stays: one that is private, trashed or
-	 * deleted, that is no image, or that was uploaded to a post visitors
-	 * cannot see. One uploaded to a published post, or to none, is shown.
+	 * A featured image that is private, trashed or deleted, or that is no
+	 * image, is left out, and so is its ID, while the Link stays. Any other
+	 * image is shown, whatever the status of the post it was uploaded to, as
+	 * WordPress shows it on the Linked Post's page.
 	 *
 	 * @dataProvider provide_featured_images
 	 *
@@ -344,17 +346,22 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	 * @param bool   $shown Whether visitors see it.
 	 */
 	public function test_only_featured_images_visitors_may_see_are_shown( string $image, bool $shown ): void {
-		$args      = array(
+		$args = array(
 			'private image'                => array( 'post_status' => 'private' ),
 			'trashed image'                => array( 'post_status' => 'trash' ),
 			'not an image'                 => array(
 				'file'           => 'manual.pdf',
 				'post_mime_type' => 'application/pdf',
 			),
-			'uploaded to a draft'          => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'draft' ) ) ),
-			'uploaded to a private post'   => array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'private' ) ) ),
 			'uploaded to a published post' => array( 'post_parent' => self::factory()->post->create() ),
 		);
+		foreach ( array( 'draft', 'pending', 'future', 'private', 'auto-draft', 'trash' ) as $status ) {
+			$parent = array( 'post_status' => $status );
+			if ( 'future' === $status ) {
+				$parent['post_date'] = gmdate( 'Y-m-d H:i:s', time() + WEEK_IN_SECONDS );
+			}
+			$args[ "uploaded to a post with status {$status}" ] = array( 'post_parent' => self::factory()->post->create( $parent ) );
+		}
 		$image_id  = 'deleted image' === $image ? PHP_INT_MAX : $this->image_copy( $args[ $image ] ?? array() );
 		$target_id = $this->linked_post();
 		update_post_meta( $target_id, '_thumbnail_id', $image_id );
@@ -367,7 +374,7 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 		if ( $shown ) {
 			$this->assertSame( 2, substr_count( dotnote_render( 'hotspots', $post_id ), '<img ' ) );
 		} else {
-			$this->assertNoTraceOf( $image_id, $post_id );
+			$this->assertNoTraceOf( $image_id, $post_id, $target_id );
 		}
 	}
 
@@ -378,14 +385,18 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 	 */
 	public static function provide_featured_images(): array {
 		return array(
-			'private image'                => array( 'private image', false ),
-			'trashed image'                => array( 'trashed image', false ),
-			'deleted image'                => array( 'deleted image', false ),
-			'not an image'                 => array( 'not an image', false ),
-			'uploaded to a draft'          => array( 'uploaded to a draft', false ),
-			'uploaded to a private post'   => array( 'uploaded to a private post', false ),
-			'uploaded to a published post' => array( 'uploaded to a published post', true ),
-			'uploaded to no post'          => array( 'uploaded to no post', true ),
+			'private image'                             => array( 'private image', false ),
+			'trashed image'                             => array( 'trashed image', false ),
+			'deleted image'                             => array( 'deleted image', false ),
+			'not an image'                              => array( 'not an image', false ),
+			'uploaded to a post with status draft'      => array( 'uploaded to a post with status draft', true ),
+			'uploaded to a post with status pending'    => array( 'uploaded to a post with status pending', true ),
+			'uploaded to a post with status future'     => array( 'uploaded to a post with status future', true ),
+			'uploaded to a post with status private'    => array( 'uploaded to a post with status private', true ),
+			'uploaded to a post with status auto-draft' => array( 'uploaded to a post with status auto-draft', true ),
+			'uploaded to a post with status trash'      => array( 'uploaded to a post with status trash', true ),
+			'uploaded to a published post'              => array( 'uploaded to a published post', true ),
+			'uploaded to no post'                       => array( 'uploaded to no post', true ),
 		);
 	}
 
@@ -534,7 +545,8 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 
 	/**
 	 * Featured images cost as many queries for 30 Linked Posts as for one,
-	 * and only a few more than with the setting off.
+	 * and 3 more than with the setting off, though each image was uploaded to
+	 * a post that is not loaded.
 	 */
 	public function test_more_featured_images_need_no_more_queries(): void {
 		$this->set_permalink_structure( '/%category%/%postname%/' );
@@ -543,7 +555,7 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 		foreach ( array( 1, 10, 30 ) as $count ) {
 			$links = array();
 			for ( $i = 0; $i < $count; $i++ ) {
-				$links[] = $this->stored_link( $this->linked_post( $this->image_copy( array( 'post_parent' => self::factory()->post->create() ) ) ) );
+				$links[] = $this->stored_link( $this->linked_post( $this->image_copy( array( 'post_parent' => self::factory()->post->create( array( 'post_status' => 'draft' ) ) ) ) ) );
 			}
 			$post_id = $this->create_post( $links );
 
@@ -564,7 +576,7 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 
 		$this->assertSame( $queries['on'][1], $queries['on'][10] );
 		$this->assertSame( $queries['on'][1], $queries['on'][30] );
-		$this->assertLessThanOrEqual( 5, $queries['on'][30] - $queries['off'][30] );
+		$this->assertLessThanOrEqual( 3, $queries['on'][30] - $queries['off'][30] );
 	}
 
 	/**
@@ -585,18 +597,32 @@ class HotspotFieldFeaturedImageTest extends Hotspot_Field_Test_Case {
 
 	/**
 	 * Asserts that nothing a post renders tells visitors about an image: no
-	 * image beside the one the Hotspots are on, and not its ID.
+	 * image beside the one the Hotspots are on, and not its ID. Neither does
+	 * dotnote_render_hotspots() given a value forged to name the image.
 	 *
-	 * @param int $image_id Attachment ID of the image.
-	 * @param int $post_id  Post with the Hotspots.
+	 * @param int      $image_id  Attachment ID of the image.
+	 * @param int      $post_id   Post with the Hotspots.
+	 * @param int|null $target_id Linked Post of its first Hotspot, for the
+	 *                            forged value; null to skip that.
 	 */
-	private function assertNoTraceOf( int $image_id, int $post_id ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- PHPUnit naming.
+	private function assertNoTraceOf( int $image_id, int $post_id, ?int $target_id ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- PHPUnit naming.
 		acf_get_store( 'values' )->reset();
-		$html = dotnote_render( 'hotspots', $post_id );
+		$html  = dotnote_render( 'hotspots', $post_id );
+		$value = get_field( 'hotspots', $post_id );
 
 		$this->assertSame( 1, substr_count( $html, '<img ' ) );
 		$this->assertStringNotContainsString( 'featured_image', $html );
-		$this->assertStringNotContainsString( 'featured_image', (string) wp_json_encode( get_field( 'hotspots', $post_id ) ) );
+		$this->assertStringNotContainsString( 'featured_image', (string) wp_json_encode( $value ) );
+
+		if ( null === $target_id ) {
+			return;
+		}
+
+		$value[0]['link'] = $this->resolved_link( $target_id ) + array( 'featured_image' => $image_id );
+		$forged           = dotnote_render_hotspots( $value, $this->image_id );
+
+		$this->assertSame( 1, substr_count( $forged, '<img ' ), 'Forged value.' );
+		$this->assertStringNotContainsString( 'featured_image', $forged, 'Forged value.' );
 	}
 
 	/**
