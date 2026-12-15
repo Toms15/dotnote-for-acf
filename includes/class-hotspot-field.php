@@ -28,8 +28,9 @@ class Hotspot_Field extends \acf_field {
 		$this->label    = __( 'Hotspot', 'dotnote-for-acf' );
 		$this->category = 'content';
 		$this->defaults = array(
-			'linked_image_field' => '',
-			'post_types'         => array(),
+			'linked_image_field'  => '',
+			'post_types'          => array(),
+			'show_featured_image' => 0,
 		);
 	}
 
@@ -61,6 +62,17 @@ class Hotspot_Field extends \acf_field {
 				'ui'           => 1,
 				'allow_null'   => 1,
 				'placeholder'  => __( 'All post types', 'dotnote-for-acf' ),
+			)
+		);
+
+		acf_render_field_setting(
+			$field,
+			array(
+				'label'        => __( 'Show featured image in Popover', 'dotnote-for-acf' ),
+				'instructions' => __( 'Shows the featured image of the post a Hotspot links to at the top of its Popover.', 'dotnote-for-acf' ),
+				'type'         => 'true_false',
+				'name'         => 'show_featured_image',
+				'ui'           => 1,
 			)
 		);
 	}
@@ -332,7 +344,8 @@ class Hotspot_Field extends \acf_field {
 	 * Returns the stored value as the canonical list of Hotspots, with Links
 	 * resolved: a Linked Post has its current permalink, and is no Link when
 	 * visitors cannot see it or the field's "Post types" setting does not
-	 * allow its type.
+	 * allow its type. With "Show featured image in Popover" on, it also has
+	 * its featured image, when it has one visitors may see.
 	 *
 	 * @param mixed      $value   Stored value.
 	 * @param int|string $post_id Post ID.
@@ -340,7 +353,7 @@ class Hotspot_Field extends \acf_field {
 	 * @return array The canonical list of Hotspots; empty when there are none.
 	 */
 	public function format_value( $value, $post_id, $field ): array {
-		return Hotspot_Value::resolve( $value, Linked_Post::allowed_types( $field['post_types'] ?? array() ) );
+		return Hotspot_Value::resolve( $value, Linked_Post::allowed_types( $field['post_types'] ?? array() ), ! empty( $field['show_featured_image'] ) );
 	}
 
 	/**

@@ -17,9 +17,11 @@ defined( 'ABSPATH' ) || exit;
  * A Link to a post has two shapes. Stored, it holds only what the editor
  * chose: `{ type: 'post', post_id: int, text: string }`. Resolved, for
  * visitors and theme developers, it also has the post's current permalink:
- * `{ type: 'post', url: string, text: string, post_id: int }`; or there is no
- * Link at all, when visitors cannot see the post. A Link to a URL is the same
- * in both: `{ type: 'url', url: string, text: string }`.
+ * `{ type: 'post', url: string, text: string, post_id: int }`, plus
+ * `featured_image: int` when the field shows featured images and the post has
+ * one visitors may see; or there is no Link at all, when visitors cannot see
+ * the post. A Link to a URL is the same in both:
+ * `{ type: 'url', url: string, text: string }`.
  */
 final class Hotspot_Value {
 
@@ -52,6 +54,20 @@ final class Hotspot_Value {
 	 * @return list<array{x: float, y: float, label: string, description: string, link: array<string, int|string>|null}>
 	 */
 	public static function normalize( $raw ): array {
+		return self::normalize_list( $raw, false );
+	}
+
+	/**
+	 * Turns raw input into a list of Hotspots, as normalize() does.
+	 *
+	 * @param mixed $raw         Raw value.
+	 * @param bool  $image_marks Whether a Link to a post that comes with a
+	 *                           `featured_image` (as get_field() gives it when
+	 *                           the field shows featured images) keeps
+	 *                           `featured_image: true` as a mark of it.
+	 * @return array Normalized list.
+	 */
+	private static function normalize_list( $raw, bool $image_marks ): array {
 		if ( is_string( $raw ) ) {
 			$raw = json_decode( $raw, true );
 		}
@@ -63,7 +79,7 @@ final class Hotspot_Value {
 		$hotspots = array();
 
 		foreach ( $raw as $entry ) {
-			$hotspot = self::normalize_hotspot( $entry );
+			$hotspot = self::normalize_hotspot( $entry, $image_marks );
 
 			if ( null !== $hotspot ) {
 				$hotspots[] = $hotspot;
@@ -83,32 +99,61 @@ final class Hotspot_Value {
 	 * @return array Normalized list.
 	 */
 	public static function to_store( $raw ): array {
-		return self::map_post_links( $raw, array( Linked_Post::class, 'may_be_stored' ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
+		return self::map_post_links( self::normalize( $raw ), self::each( array( Linked_Post::class, 'may_be_stored' ) ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
 	}
 
 	/**
 	 * The list of Hotspots for visitors and theme developers, with Links
-	 * resolved. The permalink and whether visitors can see the post are always
-	 * looked up, also for Links that were resolved before: the post may have
-	 * changed since.
+	 * resolved. The permalink, whether visitors can see the post and its
+	 * featured image are always looked up, also for Links that were resolved
+	 * before: the post may have changed since.
 	 *
-	 * @param mixed         $raw   Raw value, as normalize() takes it.
-	 * @param string[]|null $types Post types the field allows (see
-	 *                             Linked_Post::allowed_types()): a Link to a
-	 *                             post of another type is none. Null for every
-	 *                             type that can be linked.
+	 * @param mixed         $raw             Raw value, as normalize() takes it.
+	 * @param string[]|null $types           Post types the field allows (see
+	 *                                       Linked_Post::allowed_types()): a
+	 *                                       Link to a post of another type is
+	 *                                       none. Null for every type that can
+	 *                                       be linked.
+	 * @param bool|null     $featured_images Whether Links to posts get the
+	 *                                       post's featured image, as the
+	 *                                       field's setting says. Null for
+	 *                                       Links given as get_field() returns
+	 *                                       them: those that come with a
+	 *                                       featured image do, as the field
+	 *                                       that gave them shows them, but
+	 *                                       never the one they name.
 	 * @return array Normalized list, with resolved Links.
 	 */
-	public static function resolve( $raw, ?array $types = null ): array {
+	public static function resolve( $raw, ?array $types = null, ?bool $featured_images = null ): array {
+		$hotspots = self::normalize_list( $raw, null === $featured_images );
+		$wants    = static fn ( array $link ): bool => $featured_images ?? ! empty( $link['featured_image'] );
+
+		// Only for posts some Hotspot shows the image of.
+		$image_posts = self::post_ids( array_filter( $hotspots, static fn ( array $hotspot ): bool => null !== $hotspot['link'] && $wants( $hotspot['link'] ) ) );
+
 		return self::map_post_links(
-			$raw,
-			static fn ( int $post_id ): ?string => Linked_Post::url( $post_id, $types ),
-			static fn ( array $link, ?string $url ): ?array => null === $url ? null : array(
-				'type'    => 'post',
-				'url'     => $url,
-				'text'    => $link['text'],
-				'post_id' => $link['post_id'],
-			)
+			$hotspots,
+			static function ( array $post_ids ) use ( $types, $image_posts ): array {
+				$urls   = array_map( static fn ( int $post_id ): ?string => Linked_Post::url( $post_id, $types ), array_combine( $post_ids, $post_ids ) );
+				$images = Linked_Post::featured_images( array_keys( array_filter( array_intersect_key( $urls, array_flip( $image_posts ) ) ) ) );
+
+				return array_map( static fn ( int $post_id ): array => array( $urls[ $post_id ], $images[ $post_id ] ?? null ), array_combine( $post_ids, $post_ids ) );
+			},
+			static function ( array $link, array $post ) use ( $wants ): ?array {
+				list( $url, $image ) = $post;
+				if ( null === $url ) {
+					return null;
+				}
+
+				$resolved = array(
+					'type'    => 'post',
+					'url'     => $url,
+					'text'    => $link['text'],
+					'post_id' => $link['post_id'],
+				);
+
+				return null !== $image && $wants( $link ) ? $resolved + array( 'featured_image' => $image ) : $resolved;
+			}
 		);
 	}
 
@@ -120,25 +165,25 @@ final class Hotspot_Value {
 	 * @return array Normalized list.
 	 */
 	public static function visible_to_user( $raw ): array {
-		return self::map_post_links( $raw, array( Linked_Post::class, 'is_visible_to_user' ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
+		return self::map_post_links( self::normalize( $raw ), self::each( array( Linked_Post::class, 'is_visible_to_user' ) ), static fn ( array $link, bool $keep ): ?array => $keep ? $link : null );
 	}
 
 	/**
-	 * Normalizes a list and replaces its Links to posts. Each post is looked
+	 * Replaces the Links to posts of a normalized list. Each post is looked
 	 * up once, also when several Hotspots link to it.
 	 *
-	 * @param mixed    $raw     Raw value, as normalize() takes it.
-	 * @param callable $look_up Receives a post ID; returns what $replace needs
-	 *                          to know about the post.
-	 * @param callable $replace Receives a stored Link to a post, and what
-	 *                          $look_up returned for it; returns the Link to
-	 *                          use, or null for none.
+	 * @param array    $hotspots Normalized list.
+	 * @param callable $look_up  Receives the IDs of the Linked Posts, loaded;
+	 *                           returns, by post ID, what $replace needs to
+	 *                           know about each.
+	 * @param callable $replace  Receives a stored Link to a post, and what
+	 *                           $look_up returned for it; returns the Link to
+	 *                           use, or null for none.
 	 */
-	private static function map_post_links( $raw, callable $look_up, callable $replace ): array {
-		$hotspots = self::normalize( $raw );
-		$post_ids = array_unique( self::post_ids( $hotspots ) );
+	private static function map_post_links( array $hotspots, callable $look_up, callable $replace ): array {
+		$post_ids = array_values( array_unique( self::post_ids( $hotspots ) ) );
 		Linked_Post::prime( $post_ids );
-		$answers = array_combine( $post_ids, array_map( $look_up, $post_ids ) );
+		$answers = $look_up( $post_ids );
 
 		return array_map(
 			static function ( array $hotspot ) use ( $answers, $replace ): array {
@@ -150,6 +195,15 @@ final class Hotspot_Value {
 			},
 			$hotspots
 		);
+	}
+
+	/**
+	 * A look-up for map_post_links() that asks about each post on its own.
+	 *
+	 * @param callable $look_up Receives a post ID; returns what to know about it.
+	 */
+	private static function each( callable $look_up ): \Closure {
+		return static fn ( array $post_ids ): array => array_combine( $post_ids, array_map( $look_up, $post_ids ) );
 	}
 
 	/**
@@ -194,10 +248,11 @@ final class Hotspot_Value {
 	/**
 	 * Normalizes one entry, or returns null when it is not a Hotspot.
 	 *
-	 * @param mixed $entry Raw entry.
-	 * @return array{x: float, y: float, label: string, description: string, link: array<string, int|string>|null}|null
+	 * @param mixed $entry       Raw entry.
+	 * @param bool  $image_marks See normalize_list().
+	 * @return array{x: float, y: float, label: string, description: string, link: array<string, int|string|bool>|null}|null
 	 */
-	private static function normalize_hotspot( $entry ): ?array {
+	private static function normalize_hotspot( $entry, bool $image_marks ): ?array {
 		if ( ! is_array( $entry ) || ! isset( $entry['x'], $entry['y'] ) ) {
 			return null;
 		}
@@ -214,7 +269,7 @@ final class Hotspot_Value {
 			'y'           => self::position( $entry['y'] ),
 			'label'       => self::text( (string) $label, false ),
 			'description' => self::text( (string) $description, true ),
-			'link'        => self::link( $entry['link'] ?? null ),
+			'link'        => self::link( $entry['link'] ?? null, $image_marks ),
 		);
 	}
 
@@ -222,10 +277,11 @@ final class Hotspot_Value {
 	 * Normalizes a Link, keeping only what belongs to its type, or returns
 	 * null when it is missing, half-done or not allowed.
 	 *
-	 * @param mixed $raw Raw Link, as stored or as get_field() returns it.
-	 * @return array{type: 'post', post_id: int, text: string}|array{type: 'url', url: string, text: string}|null
+	 * @param mixed $raw         Raw Link, as stored or as get_field() returns it.
+	 * @param bool  $image_marks See normalize_list().
+	 * @return array{type: 'post', post_id: int, text: string, featured_image?: true}|array{type: 'url', url: string, text: string}|null
 	 */
-	private static function link( $raw ): ?array {
+	private static function link( $raw, bool $image_marks ): ?array {
 		if ( ! is_array( $raw ) ) {
 			return null;
 		}
@@ -236,12 +292,17 @@ final class Hotspot_Value {
 		switch ( $raw['type'] ?? null ) {
 			case 'post':
 				$post_id = self::post_id( $raw['post_id'] ?? null );
+				if ( 0 === $post_id ) {
+					return null;
+				}
 
-				return 0 === $post_id ? null : array(
+				$link = array(
 					'type'    => 'post',
 					'post_id' => $post_id,
 					'text'    => $text,
 				);
+
+				return $image_marks && self::post_id( $raw['featured_image'] ?? null ) > 0 ? $link + array( 'featured_image' => true ) : $link;
 
 			case 'url':
 				$url = $raw['url'] ?? '';

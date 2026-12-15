@@ -92,9 +92,10 @@ final class Renderer {
 	}
 
 	/**
-	 * One Hotspot: its button and, right after it, the Popover it opens. The
-	 * markup of a Hotspot without a Link never mentions Links: it stays the
-	 * same as before Links existed.
+	 * One Hotspot: its button and, right after it, the Popover it opens: the
+	 * Linked Post's featured image, the Label, the Description and the link,
+	 * each when there is one. The markup of a Hotspot without a Link never
+	 * mentions Links: it stays the same as before Links existed.
 	 *
 	 * @param array  $hotspot    Hotspot (see Hotspot_Value::resolve()).
 	 * @param int    $index      Position in the list, from 0.
@@ -113,6 +114,7 @@ final class Renderer {
 		$data     = $hotspot;
 		$link     = '';
 		$label_id = '';
+		$image    = isset( $hotspot['link']['featured_image'] ) ? self::featured_image( $hotspot['link']['featured_image'] ) : '';
 
 		if ( null === $hotspot['link'] ) {
 			// The frontend script reads a missing Link as null.
@@ -125,14 +127,42 @@ final class Renderer {
 
 		return sprintf(
 			'<button type="button" class="dotnote__hotspot" style="%1$s" popovertarget="%2$s" data-hotspot="%3$s"><span class="dotnote__label">%4$s</span></button>'
-			. '<div class="dotnote__popover" id="%2$s" popover="auto"><p class="dotnote__popover-label"%6$s>%4$s</p>%5$s%7$s</div>',
+			. '<div class="dotnote__popover" id="%2$s" popover="auto">%8$s<p class="dotnote__popover-label"%6$s>%4$s</p>%5$s%7$s</div>',
 			esc_attr( sprintf( 'left: %s%%; top: %s%%;', self::number( $hotspot['x'] ), self::number( $hotspot['y'] ) ) ),
 			esc_attr( $popover_id ),
 			esc_attr( Hotspot_Value::to_attribute_json( $data ) ),
 			esc_html( $name ),
 			$description,
 			'' !== $label_id ? sprintf( ' id="%s"', esc_attr( $label_id ) ) : '',
-			$link
+			$link,
+			$image
+		);
+	}
+
+	/**
+	 * The featured image at the top of a Popover, in the `medium` size, with
+	 * the alternative text of the media library. Without one, the image is
+	 * left out of the accessibility tree (an empty `alt`), as the Label that
+	 * follows names the Hotspot: a title or file name in its place would only
+	 * repeat it or mean nothing.
+	 *
+	 * The Popover is hidden until a visitor opens it, so the image loads only
+	 * then (`loading="lazy"`, which also makes WordPress give `sizes="auto"`,
+	 * the width it takes up in the Popover). Its `width` and `height` keep
+	 * its room while it loads, so the Popover keeps its size and place.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string Markup; empty when WordPress has no image for it.
+	 */
+	private static function featured_image( int $attachment_id ): string {
+		return wp_get_attachment_image(
+			$attachment_id,
+			'medium',
+			false,
+			array(
+				'class'   => 'dotnote__popover-image',
+				'loading' => 'lazy',
+			)
 		);
 	}
 

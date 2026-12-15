@@ -8,7 +8,8 @@
  * - dispatches a bubbling, cancelable `dotnote:open` event on the button
  *   before its Popover opens (`preventDefault()` keeps it closed);
  * - places the open Popover next to its button, inside the viewport while
- *   the button is in view, and keeps it with the button when it scrolls out;
+ *   the button is in view, and keeps it with the button when it scrolls out,
+ *   or its featured image loads into a size other than its own;
  * - links every button to its own Popover, as a fallback for markup echoed
  *   twice (for example from a cache), whose Popover IDs would repeat.
  */
@@ -72,7 +73,7 @@
 	 * when it has no Link, which the button's data leaves out.
 	 *
 	 * @param {HTMLElement} button Hotspot button.
-	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string, post_id: (number|undefined)}}} Hotspot.
+	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string, post_id: (number|undefined), featured_image: (number|undefined)}}} Hotspot.
 	 */
 	function hotspotOf( button ) {
 		try {
@@ -203,6 +204,18 @@
 				place( popover );
 			} else if ( open === popover ) {
 				open = null;
+			}
+		},
+		true
+	);
+
+	// An image whose markup lacks its size (a theme's filter may drop it)
+	// changes the Popover's size as it loads. `load` does not bubble.
+	document.addEventListener(
+		'load',
+		function ( event ) {
+			if ( open && event.target instanceof HTMLImageElement && open.contains( event.target ) ) {
+				place( open );
 			}
 		},
 		true
