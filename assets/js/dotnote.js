@@ -8,7 +8,9 @@
  * - dispatches a bubbling, cancelable `dotnote:open` event on the button
  *   before its Popover opens (`preventDefault()` keeps it closed);
  * - places the open Popover next to its button, inside the viewport while
- *   the button is in view, and keeps it with the button when it scrolls out;
+ *   the button is in view, and keeps it with the button when it scrolls out
+ *   or its featured image loads;
+ * - removes the tint behind a featured image once it has loaded;
  * - links every button to its own Popover, as a fallback for markup echoed
  *   twice (for example from a cache), whose Popover IDs would repeat.
  */
@@ -72,7 +74,7 @@
 	 * when it has no Link, which the button's data leaves out.
 	 *
 	 * @param {HTMLElement} button Hotspot button.
-	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string, post_id: (number|undefined)}}} Hotspot.
+	 * @return {{x: number, y: number, label: string, description: string, link: ?{type: string, url: string, text: string, post_id: (number|undefined), featured_image: (number|undefined)}}} Hotspot.
 	 */
 	function hotspotOf( button ) {
 		try {
@@ -207,6 +209,32 @@
 		},
 		true
 	);
+
+	// Once a featured image has loaded, or failed to, the tint that fills its
+	// box while it loads goes: it would show through transparent parts of
+	// the image, or beside one fitted into a narrower box.
+	//
+	// An image whose markup lacks `width` and `height` (a theme's filter may
+	// drop them) can also change the Popover's size as it loads, so the open
+	// Popover is placed again. That happens only to an image without
+	// `srcset`. One with it has `sizes="auto"`, and browsers size such an
+	// image without looking at the file (`contain: size`): without `width`
+	// and `height` its box is as wide as the Popover and as tall as the
+	// image's height limit, before and after it loads, and the image is
+	// fitted into it. `load` and `error` do not bubble.
+	function settled( event ) {
+		if ( ! ( event.target instanceof HTMLImageElement ) || ! event.target.matches( '.dotnote__popover-image' ) ) {
+			return;
+		}
+
+		event.target.classList.add( 'dotnote__popover-image--settled' );
+		if ( open && open.contains( event.target ) ) {
+			place( open );
+		}
+	}
+
+	document.addEventListener( 'load', settled, true );
+	document.addEventListener( 'error', settled, true );
 
 	window.addEventListener( 'resize', placeOpen );
 	window.addEventListener( 'scroll', placeOpen, { capture: true, passive: true } );

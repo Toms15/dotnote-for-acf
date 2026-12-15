@@ -134,6 +134,7 @@ Set these on `:root`, on `.dotnote` or on any ancestor:
 * `--dotnote-popover-shadow`: Popover shadow (default `0 4px 16px rgb(0 0 0 / 20%)`)
 * `--dotnote-popover-padding`: Popover padding (default `0.75rem 1rem`)
 * `--dotnote-popover-max-width`: Popover maximum width (default `20rem`)
+* `--dotnote-popover-image-max-height`: Popover featured image maximum height (default `min(12.5rem, 40vh)`)
 
 Example:
 

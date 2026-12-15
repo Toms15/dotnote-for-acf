@@ -19,6 +19,7 @@
  * --dotnote-popover-shadow       Popover shadow (default 0 4px 16px rgb(0 0 0 / 20%)).
  * --dotnote-popover-padding      Popover padding (default 0.75rem 1rem).
  * --dotnote-popover-max-width    Popover maximum width (default 20rem).
+ * --dotnote-popover-image-max-height  Featured image maximum height (default min(12.5rem, 40vh)).
  */
 .dotnote {
 	display: inline-block;
@@ -110,6 +111,30 @@
 	color: var(--dotnote-popover-color, #1e1e1e);
 	line-height: 1.5;
 	text-align: start;
+}
+
+/*
+ * The featured image fills the Popover's width, up to its own. Its width and
+ * height attributes give it its shape before it loads, so the Popover does
+ * not grow or move then. A tall image is fitted, not cropped, within a
+ * height that leaves room for the text on short screens.
+ *
+ * While it loads, its box has a faint tint of the text colour, so it reads
+ * in light and dark Popovers alike. The frontend script removes the tint
+ * once the image has loaded.
+ */
+.dotnote__popover-image {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	max-height: var(--dotnote-popover-image-max-height, min(12.5rem, 40vh));
+	margin: 0 0 0.5em;
+	object-fit: contain;
+	background-color: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+.dotnote__popover-image--settled {
+	background-color: transparent;
 }
 
 .dotnote__popover-label,
