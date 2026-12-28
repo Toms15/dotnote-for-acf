@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       acf-pro:
-        description: Exact ACF Pro version (x.y.z) to test instead of the pinned one.
+        description: Exact ACF Pro version (x.y.z or x.y.z.w) to test instead of the pinned one.
         type: string
         required: true
     secrets:

@@ -187,9 +187,9 @@ class Hotspot_Field extends \acf_field {
 	 *
 	 * The values of an ACF block are the exception: ACF hands them over as
 	 * stored in the block and keeps what this returns as it is, so they are
-	 * neither unslashed nor slashed. A block that stores its values in post
-	 * meta (`usePostMeta`) hands over its JSON unslashed too, though saved
-	 * under the post's ID: see unslash().
+	 * neither unslashed nor slashed. The values of a block that stores them in
+	 * post meta (`usePostMeta`) are saved under the post's ID, and slashed: see
+	 * slash_post_meta_block_values().
 	 *
 	 * @param mixed      $value   Submitted value: a list, or its JSON encoding.
 	 * @param int|string $post_id Post ID.
@@ -205,13 +205,107 @@ class Hotspot_Field extends \acf_field {
 	}
 
 	/**
-	 * Unslashes a submitted value, unless it is JSON that arrived unslashed.
+	 * Slashes the Hotspots of a block that stores its values in post meta
+	 * (`usePostMeta`), as WordPress slashes form data.
 	 *
-	 * Form data arrives slashed, but ACF saves the values of a block that
-	 * stores them in post meta (`usePostMeta`) as read from the block: JSON
-	 * that unslashing would break wherever a Label or Description holds a
-	 * quote. Slashed JSON with any text in it is never valid JSON (`{\"` is
-	 * a syntax error), so JSON that decodes as it is was not slashed.
+	 * ACF saves these values like a submitted form, but reads them from the
+	 * block, where they are not slashed. Since ACF 6.8.13.1 it unslashes them
+	 * all the same when the user has no `unfiltered_html`, before any filter
+	 * of the field runs: JSON with a quote in a Label or Description then lost
+	 * every Hotspot, and a Description its line breaks. ACF keeps the values
+	 * in its `block-meta-values` store until the post is saved, and this
+	 * filter runs right after it put them there.
+	 *
+	 * @param mixed $attributes The block's attributes, without its values.
+	 * @return mixed The attributes, unchanged.
+	 */
+	public static function slash_post_meta_block_values( $attributes ) {
+		$block_id = is_array( $attributes ) ? ( $attributes['id'] ?? '' ) : '';
+		$store    = acf_get_store( 'block-meta-values' );
+
+		if ( ! is_string( $block_id ) || '' === $block_id || ! $store || ! $store->has( $block_id ) ) {
+			return $attributes;
+		}
+
+		$values = $store->get( $block_id );
+
+		if ( is_array( $values ) ) {
+			$fields = acf_get_block_fields( $attributes );
+			$keys   = self::hotspot_field_keys( $fields );
+
+			// ACF also takes a block's values by field name.
+			foreach ( $fields as $field ) {
+				if ( in_array( $field['key'], $keys, true ) ) {
+					$keys[] = $field['name'];
+				}
+			}
+
+			$store->set( $block_id, self::slash_values( $values, $keys ) );
+		}
+
+		return $attributes;
+	}
+
+	/**
+	 * The keys of the Hotspot Fields among some fields, at any depth: in
+	 * groups, repeaters, clones and flexible content layouts.
+	 *
+	 * @param array $fields Fields.
+	 * @return string[] Field keys.
+	 */
+	private static function hotspot_field_keys( array $fields ): array {
+		$keys = array();
+
+		foreach ( $fields as $field ) {
+			if ( 'dotnote_hotspot' === ( $field['type'] ?? '' ) ) {
+				$keys[] = $field['key'];
+			}
+
+			foreach ( array( 'sub_fields', 'layouts' ) as $children ) {
+				if ( ! empty( $field[ $children ] ) && is_array( $field[ $children ] ) ) {
+					$keys = array_merge( $keys, self::hotspot_field_keys( $field[ $children ] ) );
+				}
+			}
+		}
+
+		return $keys;
+	}
+
+	/**
+	 * Slashes the values of Hotspot Fields among a block's values. A list
+	 * becomes JSON first: unslash() can tell whether JSON is slashed. Values
+	 * that are slashed already stay as they are, as WordPress can filter the
+	 * same content more than once before the post is saved.
+	 *
+	 * @param array    $values Values, by field key or name; rows and groups hold more.
+	 * @param string[] $keys   Keys and names of the Hotspot Fields.
+	 * @return array The values.
+	 */
+	private static function slash_values( array $values, array $keys ): array {
+		foreach ( $values as $key => $value ) {
+			if ( in_array( (string) $key, $keys, true ) ) {
+				$json = is_array( $value ) ? wp_json_encode( $value ) : $value;
+
+				if ( is_string( $json ) && is_array( json_decode( $json, true ) ) ) {
+					$values[ $key ] = wp_slash( $json );
+				}
+			} elseif ( is_array( $value ) ) {
+				$values[ $key ] = self::slash_values( $value, $keys );
+			}
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Unslashes a submitted value, until it is JSON if it is a string.
+	 *
+	 * Form data arrives slashed, but update_field() also takes JSON that is
+	 * not, which unslashing would break wherever a Label or Description holds
+	 * a quote. Slashed JSON with any text in it is never valid JSON (`{\"` is
+	 * a syntax error), so JSON that decodes as it is was not slashed. JSON
+	 * slashed twice is what slash_post_meta_block_values() would lead to if
+	 * ACF came to slash the values of a block itself.
 	 *
 	 * @param mixed $value Submitted value: a list, or its JSON encoding.
 	 * @return mixed The value unslashed.
@@ -221,7 +315,9 @@ class Hotspot_Field extends \acf_field {
 			return $value;
 		}
 
-		return wp_unslash( $value );
+		$value = wp_unslash( $value );
+
+		return is_string( $value ) && ! is_array( json_decode( $value, true ) ) ? wp_unslash( $value ) : $value;
 	}
 
 	/**

@@ -39,7 +39,7 @@ The development site is at <http://localhost:8888> (user `admin`, password `pass
 
 ## ACF Pro versions
 
-One ACF Pro version is pinned, in `package.json` (`config.acfProVersion`, an exact `x.y.z`). `scripts/install-acf-pro.mjs` installs it for local wp-env and for every CI job of pull requests and `main`, and replaces an installed ACF Pro of any other version, so "green locally" and "green in CI" mean the same ACF Pro. `DOTNOTE_ACF_PRO_VERSION` installs another one: `minimum`, `latest` or an exact version (`DOTNOTE_ACF_PRO_VERSION=minimum npm run env:acf-pro`; a running environment picks it up without a restart). Every install logs the version, and an exact version is checked against the downloaded `acf.php`. `node scripts/acf-pro-version.mjs <pinned|minimum|installed>` prints a version.
+One ACF Pro version is pinned, in `package.json` (`config.acfProVersion`, an exact `x.y.z`, or `x.y.z.w` for an ACF hotfix release such as 6.8.13.1). `scripts/install-acf-pro.mjs` installs it for local wp-env and for every CI job of pull requests and `main`, and replaces an installed ACF Pro of any other version, so "green locally" and "green in CI" mean the same ACF Pro. `DOTNOTE_ACF_PRO_VERSION` installs another one: `minimum`, `latest` or an exact version (`DOTNOTE_ACF_PRO_VERSION=minimum npm run env:acf-pro`; a running environment picks it up without a restart). Every install logs the version, and an exact version is checked against the downloaded `acf.php`. `node scripts/acf-pro-version.mjs <pinned|minimum|installed>` prints a version.
 
 CI tests three versions:
 
@@ -53,7 +53,7 @@ The `acf-version-notice` PHPUnit suite is none of these: it runs on the installe
 
 To move the pin to a new ACF release (typically after the scheduled run has failed on it or a release is out), open a pull request that sets `config.acfProVersion`, run `npm run env:acf-pro` (it replaces the installed ACF Pro) and `npm test`, and fix what breaks in the same pull request. Raising the minimum supported ACF means changing `MINIMUM_ACF_VERSION` in `dotnote-for-acf.php` (and the readme); the minimum job follows it.
 
-The ACF download endpoint serves a given version with the `t` parameter; it needs a full `x.y.z` (`6.6` is not found).
+The ACF download endpoint serves a given version with the `t` parameter; it needs the full version, `x.y.z` or `x.y.z.w` (`6.6` is not found).
 
 ## Checks
 

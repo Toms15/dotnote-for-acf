@@ -75,6 +75,7 @@ final class Plugin {
 		require_once __DIR__ . '/class-hotspot-field.php';
 
 		acf_register_field_type( Hotspot_Field::class );
+		add_filter( 'acf/pre_save_block', array( Hotspot_Field::class, 'slash_post_meta_block_values' ) );
 	}
 
 	/**
