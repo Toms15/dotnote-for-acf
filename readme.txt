@@ -4,7 +4,7 @@ Tags: acf, hotspots, interactive image, points of interest, custom fields
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -206,6 +206,10 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 
 == Changelog ==
 
+= 1.0.3 =
+* Fixed: on ACF Pro 6.8.13.1, saving a post with an ACF block that stores its fields in post meta (`usePostMeta`) could delete every Hotspot of a field when a Label or Description contained a quotation mark or a backslash, replaced the line breaks of Descriptions with the letter n, and could corrupt accented letters (`Café` became `Cafu00e9`). It happened to users without the `unfiltered_html` capability: authors and contributors, and on multisite everyone but super admins.
+* Fixed: in the same kind of block, on every ACF version and for every user, Labels and Descriptions could lose their backslashes when the Hotspots were saved again as ACF had loaded them from the post.
+
 = 1.0.2 =
 * Fixed: when a Label or Description contained the literal text `&quot;` (the HTML code for a quotation mark), or the numeric code of a quotation mark, backslash, tab or line break (such as `&#34;`), the editor could show an empty list on reopening, and the next save then deleted every Hotspot of that field.
 * Fixed: for such a Hotspot, `event.detail.hotspot` of the `dotnote:open` event was `null` or wrong.
@@ -217,6 +221,9 @@ The plugin shows an admin notice and does nothing else, so the site keeps workin
 * Initial release: the Hotspot Field type, the `[dotnote]` shortcode, `dotnote_render()`, `dotnote_render_hotspots()`, CSS custom properties and the `dotnote:open` event.
 
 == Upgrade Notice ==
+
+= 1.0.3 =
+Update if you use Hotspots in ACF blocks that store their fields in post meta (`usePostMeta`): on ACF Pro 6.8.13.1, a save by an author or contributor (on multisite, anyone but a super admin) could delete every Hotspot or corrupt accented letters. Other sites are not affected.
 
 = 1.0.2 =
 Update if a Label or Description may contain the HTML code for a quotation mark, backslash, tab or line break, typed as text: the editor could show an empty list, and saving again then deleted every Hotspot of that field. Other sites are not affected.
