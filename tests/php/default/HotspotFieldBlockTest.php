@@ -514,9 +514,10 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	/**
 	 * A block that stores its values in the post's meta (`usePostMeta`)
 	 * keeps quotes and backslashes in its Labels and Descriptions when the
-	 * post is saved, as ACF hands the field the block's JSON unslashed under
-	 * the post's ID; get_field() on the post and the block on the page show
-	 * them.
+	 * post is saved, though ACF unslashes a block's values, which are not
+	 * slashed, like form data (see
+	 * Hotspot_Field::slash_post_meta_block_values()); get_field() on the post
+	 * and the block on the page show them.
 	 */
 	public function test_a_block_saving_to_post_meta_keeps_quotes_and_backslashes(): void {
 		$hotspots = self::QUOTED_HOTSPOTS;
@@ -581,28 +582,33 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 
 	/**
 	 * A block saving to post meta also keeps the texts of Hotspot Fields
-	 * inside a group and a repeater, and of values keyed by field name and
-	 * given as a list, as ACF loads them from the post into the block.
+	 * inside a group, a repeater, a flexible content layout and a clone, and
+	 * of values keyed by field name and given as a list, as ACF loads them
+	 * from the post into the block.
 	 *
-	 * @dataProvider provide_roles
+	 * @dataProvider provide_nested_and_named_fields
 	 *
-	 * @param string $role Role of the user saving the post.
+	 * @param string   $role Role of the user saving the post.
+	 * @param callable $data Returns the block's values for a list of Hotspots.
+	 * @param array    $path Where the list is on the post: the field's name, then keys in its value.
 	 */
-	public function test_a_block_saving_to_post_meta_keeps_texts_in_nested_and_named_fields( string $role ): void {
+	public function test_a_block_saving_to_post_meta_keeps_texts_in_nested_and_named_fields( string $role, callable $data, array $path ): void {
 		$block    = 'acf/hotspot-block-tests-nested';
-		$hotspots = static fn ( string $name ): array => array(
-			'key'                => "field_hotspot_block_tests_{$name}",
-			'label'              => $name,
-			'name'               => $name,
-			'type'               => 'dotnote_hotspot',
-			'linked_image_field' => 'photo',
-		);
-		$parent   = static fn ( string $name, string $type, array $sub_field ): array => array(
-			'key'        => "field_hotspot_block_tests_{$name}",
-			'label'      => $name,
-			'name'       => $name,
-			'type'       => $type,
-			'sub_fields' => array( $sub_field ),
+		$field    = static fn ( string $name, string $type, array $settings ): array => array(
+			'key'   => "field_hotspot_block_tests_{$name}",
+			'label' => $name,
+			'name'  => $name,
+			'type'  => $type,
+		) + $settings;
+		$hotspots = static fn ( string $name ): array => $field( $name, 'dotnote_hotspot', array( 'linked_image_field' => 'photo' ) );
+		$clone    = static fn ( string $name, string $display ): array => $field(
+			$name,
+			'clone',
+			array(
+				'clone'       => array( 'field_hotspot_block_tests_cloned' ),
+				'display'     => $display,
+				'prefix_name' => 1,
+			)
 		);
 
 		acf_register_block_type(
@@ -613,14 +619,39 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 				'render_callback' => '__return_null',
 			)
 		);
+		// The cloned field is not one of the block's own.
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_hotspot_block_tests_cloned',
+				'title'    => 'Cloned',
+				'fields'   => array( $hotspots( 'cloned' ) ),
+				'location' => array(),
+			)
+		);
 		acf_add_local_field_group(
 			array(
 				'key'      => 'group_hotspot_block_tests_nested',
 				'title'    => 'Nested',
 				'fields'   => array(
 					$hotspots( 'named' ),
-					$parent( 'nested_group', 'group', $hotspots( 'in_group' ) ),
-					$parent( 'nested_rows', 'repeater', $hotspots( 'in_row' ) ),
+					$field( 'nested_group', 'group', array( 'sub_fields' => array( $hotspots( 'in_group' ) ) ) ),
+					$field( 'nested_rows', 'repeater', array( 'sub_fields' => array( $hotspots( 'in_row' ) ) ) ),
+					$field(
+						'nested_layouts',
+						'flexible_content',
+						array(
+							'layouts' => array(
+								'layout_hotspot_block_tests_plan' => array(
+									'key'        => 'layout_hotspot_block_tests_plan',
+									'name'       => 'plan',
+									'label'      => 'Plan',
+									'sub_fields' => array( $hotspots( 'in_layout' ) ),
+								),
+							),
+						)
+					),
+					$clone( 'group_clone', 'group' ),
+					$clone( 'seamless_clone', 'seamless' ),
 				),
 				'location' => array(
 					array(
@@ -637,19 +668,13 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 
 		try {
 			foreach ( self::texts_with_backslashes_in_json() as $name => $list ) {
-				$json    = (string) wp_json_encode( $list );
 				$post_id = $this->create_post_with_blocks(
 					serialize_block(
 						array(
 							'blockName'    => $block,
 							'attrs'        => array(
 								'name' => $block,
-								'data' => array(
-									'named'  => $list,
-									'_named' => 'field_hotspot_block_tests_named',
-									'field_hotspot_block_tests_nested_group' => array( 'field_hotspot_block_tests_in_group' => $json ),
-									'field_hotspot_block_tests_nested_rows' => array( 'row-0' => array( 'field_hotspot_block_tests_in_row' => $json ) ),
-								),
+								'data' => $data( $list ),
 								'mode' => 'preview',
 							),
 							'innerBlocks'  => array(),
@@ -659,15 +684,75 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 					)
 				);
 
-				$this->assertSameTexts( $list, get_field( 'named', $post_id ), "{$name}, keyed by name" );
-				$this->assertSameTexts( $list, get_field( 'nested_group', $post_id )['in_group'], "{$name}, in a group" );
-				$this->assertSameTexts( $list, get_field( 'nested_rows', $post_id )[0]['in_row'], "{$name}, in a repeater" );
+				$value = get_field( $path[0], $post_id );
+				foreach ( array_slice( $path, 1 ) as $key ) {
+					$value = $value[ $key ] ?? null;
+				}
+
+				$this->assertSameTexts( $list, $value, $name );
 			}
 		} finally {
 			acf_remove_block_type( $block );
 			unregister_block_type( $block );
 			acf_remove_local_field_group( 'group_hotspot_block_tests_nested' );
+			acf_remove_local_field_group( 'group_hotspot_block_tests_cloned' );
 		}
+	}
+
+	/**
+	 * Every place of a Hotspot Field in the block of the test above, for each
+	 * role: the block's values, as the block editor stores them, and where
+	 * the list is on the post.
+	 *
+	 * @return array<string, array{string, callable, array}>
+	 */
+	public static function provide_nested_and_named_fields(): array {
+		$key    = 'field_hotspot_block_tests_';
+		$places = array(
+			'keyed by name'          => array(
+				static fn ( array $hotspots ): array => array(
+					'named'  => $hotspots,
+					'_named' => "{$key}named",
+				),
+				array( 'named' ),
+			),
+			'in a group'             => array(
+				static fn ( array $hotspots ): array => array( "{$key}nested_group" => array( "{$key}in_group" => wp_json_encode( $hotspots ) ) ),
+				array( 'nested_group', 'in_group' ),
+			),
+			'in a repeater'          => array(
+				static fn ( array $hotspots ): array => array( "{$key}nested_rows" => array( 'row-0' => array( "{$key}in_row" => wp_json_encode( $hotspots ) ) ) ),
+				array( 'nested_rows', 0, 'in_row' ),
+			),
+			'in a flexible content'  => array(
+				static fn ( array $hotspots ): array => array(
+					"{$key}nested_layouts" => array(
+						'row-0' => array(
+							'acf_fc_layout'   => 'plan',
+							"{$key}in_layout" => wp_json_encode( $hotspots ),
+						),
+					),
+				),
+				array( 'nested_layouts', 0, 'in_layout' ),
+			),
+			'in a clone, as a group' => array(
+				static fn ( array $hotspots ): array => array( "{$key}group_clone" => array( "{$key}cloned" => wp_json_encode( $hotspots ) ) ),
+				array( 'group_clone', 'cloned' ),
+			),
+			'in a clone, seamless'   => array(
+				static fn ( array $hotspots ): array => array( "{$key}seamless_clone" => array( "{$key}seamless_clone_{$key}cloned" => wp_json_encode( $hotspots ) ) ),
+				array( 'seamless_clone_cloned' ),
+			),
+		);
+		$cases  = array();
+
+		foreach ( self::provide_roles() as $role_name => $role ) {
+			foreach ( $places as $place => $case ) {
+				$cases[ "{$place}: {$role_name}" ] = array_merge( $role, $case );
+			}
+		}
+
+		return $cases;
 	}
 
 	/**
