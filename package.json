@@ -5,7 +5,7 @@
 	"description": "Development tooling for the Dotnote for ACF WordPress plugin.",
 	"license": "GPL-2.0-or-later",
 	"config": {
-		"acfProVersion": "6.8.13"
+		"acfProVersion": "6.8.13.1"
 	},
 	"engines": {
 		"node": ">=22"

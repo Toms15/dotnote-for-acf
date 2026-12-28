@@ -113,6 +113,28 @@ class HotspotFieldValueTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * JSON loses nothing however often it was slashed: not at all, as
+	 * update_field() may get it, once, as in form data, or twice, as for a
+	 * block saving to post meta if ACF came to slash its values as well.
+	 */
+	public function test_json_is_saved_whether_slashed_or_not(): void {
+		$hotspots = array(
+			array(
+				'x'           => 25.0,
+				'y'           => 50.0,
+				'label'       => 'Window "south"',
+				'description' => "Faces south.\nPath: C:\\photos\\window.jpg",
+			),
+		);
+		$json     = (string) wp_json_encode( $hotspots );
+
+		foreach ( array( $json, wp_slash( $json ), wp_slash( wp_slash( $json ) ) ) as $times => $value ) {
+			$this->save_hotspots( $this->post_id, $value );
+			$this->assertSame( $hotspots, get_field( 'hotspots', $this->post_id ), "Slashed {$times} times." );
+		}
+	}
+
+	/**
 	 * A text whose character references would break the JSON in the hidden
 	 * input, such as a literal `&quot;`, loses nothing: the editor gets every
 	 * Hotspot with its own texts, and saving the form again keeps them.
