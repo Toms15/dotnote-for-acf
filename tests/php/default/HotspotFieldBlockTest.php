@@ -514,9 +514,10 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	/**
 	 * A block that stores its values in the post's meta (`usePostMeta`)
 	 * keeps quotes and backslashes in its Labels and Descriptions when the
-	 * post is saved, as ACF hands the field the block's JSON unslashed under
-	 * the post's ID; get_field() on the post and the block on the page show
-	 * them.
+	 * post is saved, though ACF unslashes a block's values, which are not
+	 * slashed, like form data (see
+	 * Hotspot_Field::slash_post_meta_block_values()); get_field() on the post
+	 * and the block on the page show them.
 	 */
 	public function test_a_block_saving_to_post_meta_keeps_quotes_and_backslashes(): void {
 		$hotspots = self::QUOTED_HOTSPOTS;
@@ -535,6 +536,268 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 
 		$this->go_to_post( $post_id );
 		$this->assertQuotedTexts( $this->render_blocks( get_the_content() ), 'page' );
+	}
+
+	/**
+	 * The same for every user, whether WordPress filters the HTML they save
+	 * (authors) or not (administrators): on ACF 6.8.13.1 and later, ACF
+	 * unslashes a filtered user's values, though a block's are not slashed.
+	 * Without a quote that broke no JSON, but joined the lines of a
+	 * Description.
+	 *
+	 * @dataProvider provide_roles
+	 *
+	 * @param string $role Role of the user saving the post.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_whoever_saves_it( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+
+		foreach ( self::texts_with_backslashes_in_json() as $name => $hotspots ) {
+			$post_id = $this->create_post_with_blocks( $this->block_markup( self::META_BLOCK, $this->block_image, $hotspots ) );
+
+			$this->assertSameTexts( $hotspots, get_field( 'hotspots', $post_id ), $name );
+		}
+	}
+
+	/**
+	 * The same when WordPress filters the content more than once before it
+	 * saves the post, as plugins make it do.
+	 *
+	 * @dataProvider provide_roles
+	 *
+	 * @param string $role Role of the user saving the post.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_when_its_content_is_filtered_again( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		$content = wp_slash( $this->block_markup( self::META_BLOCK, $this->block_image, self::QUOTED_HOTSPOTS ) );
+
+		for ( $times = 0; $times < 3; $times++ ) {
+			$content = apply_filters( 'content_save_pre', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- A WordPress filter.
+		}
+
+		$post_id = self::factory()->post->create( array( 'post_content' => $content ) );
+
+		$this->assertSameTexts( self::QUOTED_HOTSPOTS, get_field( 'hotspots', $post_id ), 'Filtered again' );
+	}
+
+	/**
+	 * A block saving to post meta also keeps the texts of Hotspot Fields
+	 * inside a group, a repeater, a flexible content layout and a clone, and
+	 * of values keyed by field name and given as a list, as ACF loads them
+	 * from the post into the block.
+	 *
+	 * @dataProvider provide_nested_and_named_fields
+	 *
+	 * @param string   $role Role of the user saving the post.
+	 * @param callable $data Returns the block's values for a list of Hotspots.
+	 * @param array    $path Where the list is on the post: the field's name, then keys in its value.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_in_nested_and_named_fields( string $role, callable $data, array $path ): void {
+		$block    = 'acf/hotspot-block-tests-nested';
+		$field    = static fn ( string $name, string $type, array $settings ): array => array(
+			'key'   => "field_hotspot_block_tests_{$name}",
+			'label' => $name,
+			'name'  => $name,
+			'type'  => $type,
+		) + $settings;
+		$hotspots = static fn ( string $name ): array => $field( $name, 'dotnote_hotspot', array( 'linked_image_field' => 'photo' ) );
+		$clone    = static fn ( string $name, string $display ): array => $field(
+			$name,
+			'clone',
+			array(
+				'clone'       => array( 'field_hotspot_block_tests_cloned' ),
+				'display'     => $display,
+				'prefix_name' => 1,
+			)
+		);
+
+		acf_register_block_type(
+			array(
+				'name'            => 'hotspot-block-tests-nested',
+				'title'           => 'Nested',
+				'use_post_meta'   => true,
+				'render_callback' => '__return_null',
+			)
+		);
+		// The cloned field is not one of the block's own.
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_hotspot_block_tests_cloned',
+				'title'    => 'Cloned',
+				'fields'   => array( $hotspots( 'cloned' ) ),
+				'location' => array(),
+			)
+		);
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_hotspot_block_tests_nested',
+				'title'    => 'Nested',
+				'fields'   => array(
+					$hotspots( 'named' ),
+					$field( 'nested_group', 'group', array( 'sub_fields' => array( $hotspots( 'in_group' ) ) ) ),
+					$field( 'nested_rows', 'repeater', array( 'sub_fields' => array( $hotspots( 'in_row' ) ) ) ),
+					$field(
+						'nested_layouts',
+						'flexible_content',
+						array(
+							'layouts' => array(
+								'layout_hotspot_block_tests_plan' => array(
+									'key'        => 'layout_hotspot_block_tests_plan',
+									'name'       => 'plan',
+									'label'      => 'Plan',
+									'sub_fields' => array( $hotspots( 'in_layout' ) ),
+								),
+							),
+						)
+					),
+					$clone( 'group_clone', 'group' ),
+					$clone( 'seamless_clone', 'seamless' ),
+				),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'block',
+							'operator' => '==',
+							'value'    => $block,
+						),
+					),
+				),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+
+		try {
+			foreach ( self::texts_with_backslashes_in_json() as $name => $list ) {
+				$post_id = $this->create_post_with_blocks(
+					serialize_block(
+						array(
+							'blockName'    => $block,
+							'attrs'        => array(
+								'name' => $block,
+								'data' => $data( $list ),
+								'mode' => 'preview',
+							),
+							'innerBlocks'  => array(),
+							'innerHTML'    => '',
+							'innerContent' => array(),
+						)
+					)
+				);
+
+				$value = get_field( $path[0], $post_id );
+				foreach ( array_slice( $path, 1 ) as $key ) {
+					$value = $value[ $key ] ?? null;
+				}
+
+				$this->assertSameTexts( $list, $value, $name );
+			}
+		} finally {
+			acf_remove_block_type( $block );
+			unregister_block_type( $block );
+			acf_remove_local_field_group( 'group_hotspot_block_tests_nested' );
+			acf_remove_local_field_group( 'group_hotspot_block_tests_cloned' );
+		}
+	}
+
+	/**
+	 * Every place of a Hotspot Field in the block of the test above, for each
+	 * role: the block's values, as the block editor stores them, and where
+	 * the list is on the post.
+	 *
+	 * @return array<string, array{string, callable, array}>
+	 */
+	public static function provide_nested_and_named_fields(): array {
+		$key    = 'field_hotspot_block_tests_';
+		$places = array(
+			'keyed by name'          => array(
+				static fn ( array $hotspots ): array => array(
+					'named'  => $hotspots,
+					'_named' => "{$key}named",
+				),
+				array( 'named' ),
+			),
+			'in a group'             => array(
+				static fn ( array $hotspots ): array => array( "{$key}nested_group" => array( "{$key}in_group" => wp_json_encode( $hotspots ) ) ),
+				array( 'nested_group', 'in_group' ),
+			),
+			'in a repeater'          => array(
+				static fn ( array $hotspots ): array => array( "{$key}nested_rows" => array( 'row-0' => array( "{$key}in_row" => wp_json_encode( $hotspots ) ) ) ),
+				array( 'nested_rows', 0, 'in_row' ),
+			),
+			'in a flexible content'  => array(
+				static fn ( array $hotspots ): array => array(
+					"{$key}nested_layouts" => array(
+						'row-0' => array(
+							'acf_fc_layout'   => 'plan',
+							"{$key}in_layout" => wp_json_encode( $hotspots ),
+						),
+					),
+				),
+				array( 'nested_layouts', 0, 'in_layout' ),
+			),
+			'in a clone, as a group' => array(
+				static fn ( array $hotspots ): array => array( "{$key}group_clone" => array( "{$key}cloned" => wp_json_encode( $hotspots ) ) ),
+				array( 'group_clone', 'cloned' ),
+			),
+			'in a clone, seamless'   => array(
+				static fn ( array $hotspots ): array => array( "{$key}seamless_clone" => array( "{$key}seamless_clone_{$key}cloned" => wp_json_encode( $hotspots ) ) ),
+				array( 'seamless_clone_cloned' ),
+			),
+		);
+		$cases  = array();
+
+		foreach ( self::provide_roles() as $role_name => $role ) {
+			foreach ( $places as $place => $case ) {
+				$cases[ "{$place}: {$role_name}" ] = array_merge( $role, $case );
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * Roles whose HTML WordPress filters, or not.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_roles(): array {
+		return array(
+			'author, without unfiltered_html'     => array( 'author' ),
+			'administrator, with unfiltered_html' => array( 'administrator' ),
+		);
+	}
+
+	/**
+	 * Lists of Hotspots whose texts have backslashes in JSON.
+	 *
+	 * @return array<string, array<int, array<string, mixed>>>
+	 */
+	private static function texts_with_backslashes_in_json(): array {
+		return array(
+			'quotes and backslashes' => self::QUOTED_HOTSPOTS,
+			'lines'                  => array(
+				array(
+					'x'           => 10,
+					'y'           => 20,
+					'label'       => 'Lamp',
+					'description' => "First line\nSecond line",
+				),
+			),
+		);
+	}
+
+	/**
+	 * Asserts that a value read with get_field() has the Labels and
+	 * Descriptions of a list of Hotspots.
+	 *
+	 * @param array  $expected Hotspots with the expected texts.
+	 * @param mixed  $actual   Value.
+	 * @param string $message  What is read.
+	 */
+	private function assertSameTexts( array $expected, $actual, string $message ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- PHPUnit naming.
+		foreach ( array( 'label', 'description' ) as $text ) {
+			$this->assertSame( array_column( $expected, $text ), array_column( (array) $actual, $text ), "{$message}: {$text}" );
+		}
 	}
 
 	/**

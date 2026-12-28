@@ -5,7 +5,7 @@
  *
  * The version comes from DOTNOTE_ACF_PRO_VERSION: `pinned` (the default, the
  * version in package.json's config.acfProVersion), `minimum`, `latest` or an
- * exact x.y.z (see scripts/acf-pro-version.mjs). An installed ACF Pro of the
+ * exact version (see scripts/acf-pro-version.mjs). An installed ACF Pro of the
  * wanted version is kept; any other is replaced. The installed version is
  * always logged.
  *
