@@ -121,6 +121,38 @@ final class Linked_Post {
 	}
 
 	/**
+	 * The featured images of posts that visitors may see: image attachments
+	 * that are not private or in the trash. The post an image was uploaded to
+	 * does not matter, as WordPress shows a public post's featured image on its
+	 * page whatever that post's status. To call only for posts whose Link
+	 * resolved, as visitors must not learn anything about the others.
+	 *
+	 * Costs as many queries for many posts as for one: the posts' meta, the
+	 * images and their meta.
+	 *
+	 * @param int[] $post_ids Post IDs.
+	 * @return array<int, int> Attachment IDs, by post ID; posts without such
+	 *                         an image are left out.
+	 */
+	public static function featured_images( array $post_ids ): array {
+		$post_ids = array_unique( $post_ids );
+		if ( ! $post_ids ) {
+			return array();
+		}
+
+		update_meta_cache( 'post', $post_ids );
+
+		$images = array_filter( array_map( static fn ( int $post_id ): int => (int) get_post_thumbnail_id( $post_id ), array_combine( $post_ids, $post_ids ) ) );
+		_prime_post_caches( array_unique( $images ), false, true );
+
+		return array_filter(
+			$images,
+			static fn ( int $image_id ): bool => wp_attachment_is_image( $image_id )
+				&& ! in_array( get_post_field( 'post_status', $image_id ), array( 'private', 'trash' ), true )
+		);
+	}
+
+	/**
 	 * Whether the current user may learn about a post: anyone about a
 	 * publicly viewable one, otherwise who can read it.
 	 *
