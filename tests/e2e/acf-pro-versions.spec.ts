@@ -50,7 +50,7 @@ function fakeAcfPro( version: string ): string {
 
 test.describe( 'ACF Pro versions', () => {
 	test( 'one exact ACF Pro version is pinned, in package.json', () => {
-		expect( pinned ).toMatch( /^\d+\.\d+\.\d+$/ );
+		expect( pinned ).toMatch( /^\d+\.\d+\.\d+(\.\d+)?$/ );
 		expect( run( 'node', [ versionScript ] ).stdout ).toBe( pinned );
 		expect( run( 'node', [ versionScript, 'pinned' ] ).stdout ).toBe( pinned );
 	} );
@@ -85,11 +85,28 @@ test.describe( 'ACF Pro versions', () => {
 		expect( run( 'node', [ versionScript, 'minimum' ] ).stdout ).toBe( expected );
 	} );
 
+	test( 'an exact version has three numbers, or four for an ACF hotfix release', () => {
+		for ( const request of [ '6.8.13', '6.8.13.1' ] ) {
+			const result = run( 'node', [ versionScript, request ] );
+			expect( result.status, request ).toBe( 0 );
+			expect( result.stdout, request ).toBe( request );
+
+			const dir = fakeAcfPro( request );
+			try {
+				const install = run( 'node', [ 'scripts/install-acf-pro.mjs', `--plugins-dir=${ dir }` ], { DOTNOTE_ACF_PRO_VERSION: request } );
+				expect( install.status, request ).toBe( 0 );
+				expect( install.output, request ).toContain( `ACF Pro ${ request } is already installed` );
+			} finally {
+				rmSync( dir, { recursive: true, force: true } );
+			}
+		}
+	} );
+
 	test( 'unknown version requests fail', () => {
-		for ( const request of [ 'bogus', '6.6' ] ) {
+		for ( const request of [ 'bogus', '6.6', '6.8.13.', '6.8.13.1.1', '6.8.13-beta1' ] ) {
 			const result = run( 'node', [ versionScript, request ] );
 			expect( result.status, request ).toBe( 1 );
-			expect( result.output, request ).toContain( 'use pinned, minimum, latest or an exact x.y.z version' );
+			expect( result.output, request ).toContain( 'use pinned, minimum, latest or an exact version (x.y.z or x.y.z.w)' );
 		}
 	} );
 } );

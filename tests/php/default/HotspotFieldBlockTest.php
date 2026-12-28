@@ -538,6 +538,184 @@ class HotspotFieldBlockTest extends Hotspot_Field_Test_Case {
 	}
 
 	/**
+	 * The same for every user, whether WordPress filters the HTML they save
+	 * (authors) or not (administrators): on ACF 6.8.13.1 and later, ACF
+	 * unslashes a filtered user's values, though a block's are not slashed.
+	 * Without a quote that broke no JSON, but joined the lines of a
+	 * Description.
+	 *
+	 * @dataProvider provide_roles
+	 *
+	 * @param string $role Role of the user saving the post.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_whoever_saves_it( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+
+		foreach ( self::texts_with_backslashes_in_json() as $name => $hotspots ) {
+			$post_id = $this->create_post_with_blocks( $this->block_markup( self::META_BLOCK, $this->block_image, $hotspots ) );
+
+			$this->assertSameTexts( $hotspots, get_field( 'hotspots', $post_id ), $name );
+		}
+	}
+
+	/**
+	 * The same when WordPress filters the content more than once before it
+	 * saves the post, as plugins make it do.
+	 *
+	 * @dataProvider provide_roles
+	 *
+	 * @param string $role Role of the user saving the post.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_when_its_content_is_filtered_again( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		$content = wp_slash( $this->block_markup( self::META_BLOCK, $this->block_image, self::QUOTED_HOTSPOTS ) );
+
+		for ( $times = 0; $times < 3; $times++ ) {
+			$content = apply_filters( 'content_save_pre', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- A WordPress filter.
+		}
+
+		$post_id = self::factory()->post->create( array( 'post_content' => $content ) );
+
+		$this->assertSameTexts( self::QUOTED_HOTSPOTS, get_field( 'hotspots', $post_id ), 'Filtered again' );
+	}
+
+	/**
+	 * A block saving to post meta also keeps the texts of Hotspot Fields
+	 * inside a group and a repeater, and of values keyed by field name and
+	 * given as a list, as ACF loads them from the post into the block.
+	 *
+	 * @dataProvider provide_roles
+	 *
+	 * @param string $role Role of the user saving the post.
+	 */
+	public function test_a_block_saving_to_post_meta_keeps_texts_in_nested_and_named_fields( string $role ): void {
+		$block    = 'acf/hotspot-block-tests-nested';
+		$hotspots = static fn ( string $name ): array => array(
+			'key'                => "field_hotspot_block_tests_{$name}",
+			'label'              => $name,
+			'name'               => $name,
+			'type'               => 'dotnote_hotspot',
+			'linked_image_field' => 'photo',
+		);
+		$parent   = static fn ( string $name, string $type, array $sub_field ): array => array(
+			'key'        => "field_hotspot_block_tests_{$name}",
+			'label'      => $name,
+			'name'       => $name,
+			'type'       => $type,
+			'sub_fields' => array( $sub_field ),
+		);
+
+		acf_register_block_type(
+			array(
+				'name'            => 'hotspot-block-tests-nested',
+				'title'           => 'Nested',
+				'use_post_meta'   => true,
+				'render_callback' => '__return_null',
+			)
+		);
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_hotspot_block_tests_nested',
+				'title'    => 'Nested',
+				'fields'   => array(
+					$hotspots( 'named' ),
+					$parent( 'nested_group', 'group', $hotspots( 'in_group' ) ),
+					$parent( 'nested_rows', 'repeater', $hotspots( 'in_row' ) ),
+				),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'block',
+							'operator' => '==',
+							'value'    => $block,
+						),
+					),
+				),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+
+		try {
+			foreach ( self::texts_with_backslashes_in_json() as $name => $list ) {
+				$json    = (string) wp_json_encode( $list );
+				$post_id = $this->create_post_with_blocks(
+					serialize_block(
+						array(
+							'blockName'    => $block,
+							'attrs'        => array(
+								'name' => $block,
+								'data' => array(
+									'named'  => $list,
+									'_named' => 'field_hotspot_block_tests_named',
+									'field_hotspot_block_tests_nested_group' => array( 'field_hotspot_block_tests_in_group' => $json ),
+									'field_hotspot_block_tests_nested_rows' => array( 'row-0' => array( 'field_hotspot_block_tests_in_row' => $json ) ),
+								),
+								'mode' => 'preview',
+							),
+							'innerBlocks'  => array(),
+							'innerHTML'    => '',
+							'innerContent' => array(),
+						)
+					)
+				);
+
+				$this->assertSameTexts( $list, get_field( 'named', $post_id ), "{$name}, keyed by name" );
+				$this->assertSameTexts( $list, get_field( 'nested_group', $post_id )['in_group'], "{$name}, in a group" );
+				$this->assertSameTexts( $list, get_field( 'nested_rows', $post_id )[0]['in_row'], "{$name}, in a repeater" );
+			}
+		} finally {
+			acf_remove_block_type( $block );
+			unregister_block_type( $block );
+			acf_remove_local_field_group( 'group_hotspot_block_tests_nested' );
+		}
+	}
+
+	/**
+	 * Roles whose HTML WordPress filters, or not.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_roles(): array {
+		return array(
+			'author, without unfiltered_html'     => array( 'author' ),
+			'administrator, with unfiltered_html' => array( 'administrator' ),
+		);
+	}
+
+	/**
+	 * Lists of Hotspots whose texts have backslashes in JSON.
+	 *
+	 * @return array<string, array<int, array<string, mixed>>>
+	 */
+	private static function texts_with_backslashes_in_json(): array {
+		return array(
+			'quotes and backslashes' => self::QUOTED_HOTSPOTS,
+			'lines'                  => array(
+				array(
+					'x'           => 10,
+					'y'           => 20,
+					'label'       => 'Lamp',
+					'description' => "First line\nSecond line",
+				),
+			),
+		);
+	}
+
+	/**
+	 * Asserts that a value read with get_field() has the Labels and
+	 * Descriptions of a list of Hotspots.
+	 *
+	 * @param array  $expected Hotspots with the expected texts.
+	 * @param mixed  $actual   Value.
+	 * @param string $message  What is read.
+	 */
+	private function assertSameTexts( array $expected, $actual, string $message ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- PHPUnit naming.
+		foreach ( array( 'label', 'description' ) as $text ) {
+			$this->assertSame( array_column( $expected, $text ), array_column( (array) $actual, $text ), "{$message}: {$text}" );
+		}
+	}
+
+	/**
 	 * Every test block: one per ACF block version and the one saving to
 	 * post meta.
 	 *

@@ -9,7 +9,8 @@
  * - `minimum`: the oldest version the plugin supports, from the plugin's
  *   `MINIMUM_ACF_VERSION` constant (`6.6` means 6.6.0);
  * - `latest`: whatever ACF currently releases;
- * - an exact `x.y.z` version.
+ * - an exact version: `x.y.z`, or `x.y.z.w` for an ACF hotfix release
+ *   (6.8.13.1).
  *
  * Run as a script, it prints the resolved version of a request
  * (`node scripts/acf-pro-version.mjs minimum`), or the installed one
@@ -22,18 +23,18 @@ import { fileURLToPath } from 'node:url';
 export const root = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
 export const defaultPluginsDir = join( root, '.wp-env-plugins' );
 
-const exactVersion = /^\d+\.\d+\.\d+$/;
+const exactVersion = /^\d+\.\d+\.\d+(?:\.\d+)?$/;
 
 /**
  * The ACF Pro version pinned in package.json.
  *
  * @param {string} base Repository root.
- * @return {string} An exact x.y.z version.
+ * @return {string} An exact version.
  */
 export function pinnedVersion( base = root ) {
 	const version = JSON.parse( readFileSync( join( base, 'package.json' ), 'utf8' ) ).config?.acfProVersion;
 	if ( ! exactVersion.test( version ?? '' ) ) {
-		throw new Error( 'package.json must pin ACF Pro as an exact version in config.acfProVersion (x.y.z).' );
+		throw new Error( 'package.json must pin ACF Pro as an exact version in config.acfProVersion (x.y.z or x.y.z.w).' );
 	}
 	return version;
 }
@@ -57,9 +58,9 @@ export function minimumVersion( base = root ) {
 /**
  * Resolves a version request.
  *
- * @param {string} request `pinned`, `minimum`, `latest` or x.y.z (empty means pinned).
+ * @param {string} request `pinned`, `minimum`, `latest` or an exact version (empty means pinned).
  * @param {string} base    Repository root.
- * @return {string} An exact x.y.z version, or `latest`.
+ * @return {string} An exact version, or `latest`.
  */
 export function resolveVersion( request, base = root ) {
 	const value = ( request ?? '' ).trim() || 'pinned';
@@ -72,7 +73,7 @@ export function resolveVersion( request, base = root ) {
 	if ( value === 'latest' || exactVersion.test( value ) ) {
 		return value;
 	}
-	throw new Error( `Unknown ACF Pro version "${ value }": use pinned, minimum, latest or an exact x.y.z version.` );
+	throw new Error( `Unknown ACF Pro version "${ value }": use pinned, minimum, latest or an exact version (x.y.z or x.y.z.w).` );
 }
 
 /**
@@ -93,7 +94,7 @@ export function installedVersion( pluginsDir = defaultPluginsDir ) {
  * Decides whether to download ACF Pro.
  *
  * @param {string}  installed Installed version ('' when none).
- * @param {string}  wanted    Resolved version (x.y.z or `latest`).
+ * @param {string}  wanted    Resolved version (exact or `latest`).
  * @param {boolean} force     Reinstall even when the wanted version is there.
  * @return {{ install: boolean, message: string }} The decision and the line to log.
  */
